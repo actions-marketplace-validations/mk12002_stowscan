@@ -17,6 +17,7 @@ def _finding_dict(f: Finding) -> dict:
             "normalized": f.package.normalized,
             "ecosystem": f.package.ecosystem,
             "version": f.package.version,
+            "alias": f.package.alias,
             "declared_in": f.package.declared_in,
             "resolved_from": f.package.resolved_from,
         },
@@ -49,23 +50,32 @@ def _assessment_dict(a: RiskAssessment) -> dict:
 
 
 def to_dict(report: Report) -> dict:
-    return {
-        "$schema": "https://example.invalid/stowaway-report.schema.json",
+    data = {
+        "schema_version": 2,
         "tool": {"name": "stowaway", "version": report.tool_version},
         "target": report.target,
         "generated_at": report.generated_at,
         "ecosystems_scanned": report.ecosystems_scanned,
-        "project_score": report.project_score,
+        "coverage": {"status": report.coverage, "gaps": report.gaps},
+        # null, not 100, when there was nothing to read
+        "project_score": None if report.coverage == "none" else report.project_score,
         "score_formula": report.score_formula,
         "summary": {
             "priority_counts": report.priority_counts(),
             "finding_count": len(report.findings),
             "package_count": len(report.assessments),
+            **report.stats,
         },
         "assessments": [_assessment_dict(a) for a in report.assessments],
         "findings": [_finding_dict(f) for f in report.findings],
         "warnings": report.warnings,
     }
+    if report.changes is not None:
+        data["changes"] = [
+            {"ecosystem": c.ecosystem, "name": c.name, "kind": c.kind, "before": c.before, "after": c.after}
+            for c in report.changes
+        ]
+    return data
 
 
 def emit(report: Report) -> str:

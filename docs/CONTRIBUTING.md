@@ -36,7 +36,7 @@ legitimate; invented specifics are not.
 
 ```sh
 pip install -e ".[dev]"
-pytest            # 136 tests, all fixtures inert
+pytest            # all fixtures inert
 ruff check .      # lint
 mypy              # type-check (targets src/stowaway via pyproject)
 ```
@@ -47,12 +47,16 @@ Where the moving parts live:
   the structural transformations — affix augmentation, token reordering,
   pluralization, delimiter folding) is in `src/stowaway/core/corpus.py`; R1 in
   `src/stowaway/rules/typosquat.py` consumes it.
-- **Behavioral patterns** (B1–B6) and the decoded-payload magic-byte inspector
+- **Behavioral patterns** (B1–B6, B8) and the decoded-payload magic-byte inspector
   are in `src/stowaway/rules/behavior.py`; the B7 combination escalation lives in
   `src/stowaway/core/risk.py`.
-- **Baseline suppression** (VEX-lite) is `src/stowaway/core/baseline.py`; findings
-  carry a stable `fingerprint()` (in `src/stowaway/core/models.py`) used for both
-  suppression and SARIF `partialFingerprints`.
+- **Baseline suppression** is `src/stowaway/core/baseline.py`. It matches a finding's
+  `fingerprint()`, which covers the reviewed content. SARIF uses `identity()`, which
+  does not. Both are in `src/stowaway/core/models.py`.
+- **Files that act on their own** are collected in `src/stowaway/ecosystems/repo_eco.py`
+  and judged in `src/stowaway/rules/repo.py`.
+- **Bundled data** is built by `tools/build_data.py`, which uses the network. Only
+  `src/stowaway/update.py` may import networking inside the package; a test checks.
 
 ## Adding an ecosystem
 
@@ -75,8 +79,8 @@ Implement the `Ecosystem` ABC in `src/stowaway/ecosystems/base.py`:
    > `None`. Never call `open()` / `read_bytes()` / `.resolve().is_file()`
    > directly on an attacker-influenced path. See `tests/test_security.py`.
 2. Register it in `src/stowaway/ecosystems/__init__.py` `ALL_ECOSYSTEMS`.
-3. Add a popularity corpus file at `src/stowaway/data/popularity/<name>.txt`
-   (names only, a version header, no fabricated rankings).
+3. Add a source for popular names to `tools/build_data.py`, which writes
+   `src/stowaway/data/popularity/<name>.txt`, most popular first. Credit it in `NOTICE`.
 4. Add an **inert** fixture under `tests/fixtures/<name>-project/` covering a
    typosquat, a confusion candidate, ecosystem-appropriate install behavior
    (if the ecosystem has install hooks), and a tampered lockfile.
@@ -102,7 +106,10 @@ entries built with `_p(...)`. Each needs:
   product.
 
 Then add the pattern to the relevant inert fixture so it is exercised, and add
-an assertion to the fixture test.
+an assertion to the fixture test. After changing any `CATALOG` text, run
+`python tools/build_rules_doc.py` to refresh the rule reference.
+
+For name matching, compare `python benchmarks/run_accuracy.py` before and after.
 
 ## Calibration is the product
 

@@ -1,25 +1,23 @@
 """R1 — Typosquatting.
 
-For every declared dependency not itself in the corpus, compare against the
-corpus for its ecosystem using two complementary detectors, grounded in the
-SpellBound / TypoGard / TypoSmart typosquatting literature:
+Every dependency name the corpus does not know, direct or transitive, is
+compared against the popular names worth imitating, using two detectors
+grounded in the SpellBound / TypoGard / TypoSmart literature:
 
-  * lexical edit distance — Damerau-Levenshtein 1-2 with a length-scaled
-    threshold; keyboard-adjacency, homoglyph, and transposition substitutions
-    weighted above plain edits;
-  * structural transformations that edit distance misses — prefix/suffix
-    augmentation (dateutil -> python3-dateutil), token reordering
-    (python-nmap -> nmap-python), pluralization (color -> colors), and
-    delimiter-only variants; plus the npm scope-strip trick.
+  * lexical edit distance — Damerau-Levenshtein, with keyboard-adjacent,
+    homoglyph and transposition edits weighted above plain ones;
+  * structural transformations that edit distance misses — affixes, token
+    reordering, pluralization, delimiter changes, npm scope-strip.
 
-Confidence gradient (encoded, not prose): a distance-1 keyboard/homoglyph/
-delimiter/affix substitution to a top-100 package -> HIGH; softer structural
-kinds (reorder, pluralize) -> MEDIUM/LOW; distance-2 -> LOW. The suspect must
-NOT itself be corpus-known — this is the offline analogue of the "popularity
-gap" the literature relies on to keep false positives low.
+What keeps false positives down, in order of effect: a name the corpus knows
+is never a suspect; a name only a known owner could publish (`@babel/x`,
+`github.com/google/x`) is a sibling, not a squat; and the weaker the
+resemblance, the lower the confidence. docs/CALIBRATION.md has the numbers.
 """
 
 from __future__ import annotations
+
+from collections.abc import Iterator
 
 from stowaway.core.corpus import (
     Corpus,
@@ -31,6 +29,7 @@ from stowaway.core.models import (
     Confidence,
     Evidence,
     Finding,
+    PackageRef,
     ScanContext,
     Severity,
 )
@@ -44,149 +43,163 @@ CATALOG = [
             "(keyboard-adjacent/homoglyph/transposition weighted higher), or a "
             "structural variant of one (prefix/suffix augmentation, token "
             "reordering, pluralization, delimiter change, npm scope-strip), but "
-            "is not itself a known package."
+            "is not on the popular-package list itself."
         ),
         "fp_note": (
-            "Legitimate forks and scoped re-publishes sit near famous names; "
-            "short names collide innocently; a brand may legitimately publish "
-            "'name-js'. Distance-2 and soft structural matches (reorder, "
-            "pluralize) are LOW confidence by design."
+            "Legitimate forks and plugins sit near famous names. Affixes, "
+            "reorderings, plurals and two-edit matches are LOW confidence by design."
         ),
+    },
+    {
+        "id": "R1-ALIAS",
+        "name": "Masquerading alias",
+        "description": (
+            "An npm alias, Cargo rename or Go replace directive installs one package under the name of "
+            "a different, well-known one."
+        ),
+        "fp_note": "Maintained forks are installed this way on purpose; confirm the target is the fork you meant.",
     },
 ]
 
+_MIN_LENGTH = 4  # shorter names collide by accident
+_MIN_LENGTH_TWO_EDITS = 8
 
-def _max_distance_for(name: str) -> int:
-    """Length-scaled threshold: distance 1 on a short name is a much stronger
-    signal than on a long one."""
-    if len(name) <= 6:
-        return 1
-    return 2
+_KIND_TEXT = {
+    "keyboard": "a keyboard-adjacent substitution",
+    "homoglyph": "a visually confusable substitution",
+    "transposition": "a character transposition",
+    "delimiter": "a delimiter variant",
+    "scope-strip": "a scope-stripped imitation",
+    "affix": "a prefix/suffix augmentation",
+    "reorder": "a reordering of the same name parts",
+    "pluralize": "a pluralization",
+    "plain": "1 edit",
+    "two-edits": "2 edits",
+}
+_STRONG = ("keyboard", "homoglyph", "transposition", "delimiter", "scope-strip")
+
+
+def closest(name: str, ecosystem: str, corpus: Corpus) -> tuple[str, str] | None:
+    """The popular package `name` most resembles, as (package, kind)."""
+    query = normalize_name(name, ecosystem)
+    if (
+        len(query) < _MIN_LENGTH
+        or corpus.is_known(name, ecosystem)
+        or corpus.owner_is_known(name, ecosystem)
+    ):
+        return None
+    candidates: list[tuple[int, int, str, str]] = []
+
+    def add(known: str, kind: str) -> None:
+        weight = 0 if kind in _STRONG else 1 if kind == "plain" else 2 if kind != "two-edits" else 3
+        rank = corpus.rank(known, ecosystem)
+        candidates.append((weight, 10**6 if rank is None else rank, known, kind))
+
+    two_edits = len(query) >= _MIN_LENGTH_TWO_EDITS
+    for known, distance in corpus.nearest(name, ecosystem, max_distance=2 if two_edits else 1):
+        if distance == 2:
+            if corpus.is_top_tier(known, ecosystem):
+                add(known, "two-edits")
+        else:
+            add(known, substitution_kind(query, normalize_name(known, ecosystem)) or "plain")
+    for known, kind in corpus.structural_nearest(name, ecosystem):
+        add(known, kind)
+    if ecosystem == "npm" and "-" in query:
+        # `types-lodash` imitating `@types/lodash`.
+        scope, _, rest = query.partition("-")
+        scoped = f"@{scope}/{rest}"
+        if corpus.is_known(scoped, "npm") and strip_npm_scope(scoped) == query:
+            add(scoped, "scope-strip")
+    if not candidates:
+        return None
+    _, _, known, kind = min(candidates)
+    return known, kind
+
+
+def _grade(kind: str, famous: bool) -> tuple[Confidence, Severity]:
+    if kind in _STRONG:
+        return (Confidence.HIGH, Severity.HIGH) if famous else (Confidence.MEDIUM, Severity.MEDIUM)
+    if kind == "plain":
+        return Confidence.MEDIUM, Severity.MEDIUM
+    if kind == "two-edits" or not famous:
+        return Confidence.LOW, Severity.LOW
+    return Confidence.LOW, Severity.MEDIUM
+
+
+def _candidates(ctx: ScanContext) -> Iterator[tuple[PackageRef, int]]:
+    for dep in ctx.declared:
+        yield dep, 0
+    for lp in ctx.locked:
+        yield lp.ref, lp.line
+    for ref in ctx.installed:
+        yield ref, 0
 
 
 def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
     findings: list[Finding] = []
-    seen: set[tuple[str, str]] = set()  # (normalized dep, matched corpus name)
+    seen: set[str] = set()
+    direct = {d.normalized for d in ctx.declared}
 
-    for dep in ctx.declared:
-        if corpus.is_known(dep.name, ctx.ecosystem):
+    for dep, line in _candidates(ctx):
+        if dep.normalized in seen or dep.source:
+            continue  # a git or URL dependency is not looked up by name
+        seen.add(dep.normalized)
+        match = closest(dep.name, dep.ecosystem, corpus)
+        if match is None:
             continue
-        candidates: list[tuple[str, int, str]] = []  # (corpus name, distance, kind)
-
-        query = normalize_name(dep.name, ctx.ecosystem)
-        max_d = _max_distance_for(query)
-        for known_raw, dist in corpus.nearest(dep.name, ctx.ecosystem, max_distance=2):
-            known = normalize_name(known_raw, ctx.ecosystem)
-            kind = substitution_kind(query, known) if dist == 1 else "plain"
-            if dist > max_d:
-                # Long-name distance-2 matches are noise unless the edit is a
-                # keyboard/homoglyph substitution.
-                if not (len(query) > 15 and kind in ("keyboard", "homoglyph")):
-                    continue
-            candidates.append((known_raw, dist, kind))
-
-        # Structural transformations that edit distance alone misses, grounded
-        # in the SpellBound / TypoSmart taxonomy: prefix/suffix augmentation,
-        # token reordering, pluralization, and delimiter-only variants. These
-        # are logically single transformations, so they enter as distance 1.
-        for known_raw, kind in corpus.structural_nearest(dep.name, ctx.ecosystem):
-            candidates.append((known_raw, 1, kind))
-
-        # npm scope-strip trick: `types-lodash` mimicking `@types/lodash`
-        # (and the reverse).
-        if ctx.ecosystem == "npm":
-            for known_raw in corpus.names(ctx.ecosystem):
-                if known_raw.startswith("@"):
-                    stripped = normalize_name(strip_npm_scope(known_raw), "npm")
-                    if stripped == query:
-                        candidates.append((known_raw, 1, "scope-strip"))
-                        break
-
-        if not candidates:
-            continue
-        # Report only the strongest match per dependency: nearest first, then
-        # weighted kind, then fame.
-        kind_weight = {
-            "keyboard": 0,
-            "homoglyph": 0,
-            "delimiter": 0,
-            "scope-strip": 0,
-            "affix": 0,
-            "transposition": 1,
-            "reorder": 1,
-            "pluralize": 2,
-            "plain": 2,
-        }
-        candidates.sort(
-            key=lambda c: (c[1], kind_weight.get(c[2], 3), corpus.rank(c[0], ctx.ecosystem) or 10_000)
-        )
-        known_raw, dist, kind = candidates[0]
-        key = (query, known_raw)
-        if key in seen:
-            continue
-        seen.add(key)
-
-        top_tier = corpus.is_top_tier(known_raw, ctx.ecosystem)
-        # "Strong" kinds are deliberate, low-ambiguity transformations.
-        strong_kind = kind in (
-            "keyboard",
-            "homoglyph",
-            "delimiter",
-            "scope-strip",
-            "transposition",
-            "affix",
-        )
-        # "Soft" kinds have plausible innocent explanations (a fork that
-        # reorders words, a legitimately pluralized name).
-        soft_kind = kind in ("reorder", "pluralize")
-        if dist == 1 and strong_kind and top_tier:
-            confidence, severity = Confidence.HIGH, Severity.HIGH
-        elif dist == 1 and soft_kind:
-            confidence, severity = (
-                (Confidence.MEDIUM, Severity.MEDIUM)
-                if top_tier
-                else (Confidence.LOW, Severity.LOW)
-            )
-        elif dist == 1 and (strong_kind or top_tier):
-            confidence, severity = Confidence.MEDIUM, Severity.MEDIUM
-        elif dist == 1:
-            confidence, severity = Confidence.MEDIUM, Severity.MEDIUM
-        else:
-            confidence, severity = Confidence.LOW, Severity.MEDIUM
-
-        kind_text = {
-            "keyboard": "a keyboard-adjacent substitution",
-            "homoglyph": "a visually confusable substitution",
-            "transposition": "a character transposition",
-            "delimiter": "a delimiter variant",
-            "scope-strip": "a scope-stripped imitation",
-            "affix": "a prefix/suffix augmentation",
-            "reorder": "a reordering of the same name parts",
-            "pluralize": "a pluralization",
-            "plain": f"{dist} edit(s)",
-        }[kind]
+        known, kind = match
+        confidence, severity = _grade(kind, corpus.is_top_tier(known, dep.ecosystem))
+        how = "" if dep.normalized in direct else " It is pulled in by another dependency."
         findings.append(
             Finding(
                 rule_id="R1",
                 package=dep,
                 evidence=Evidence(
                     file_path=dep.declared_in,
-                    line=0,
+                    line=line,
                     snippet=f"{dep.name} {dep.version}".strip(),
                 ),
                 confidence=confidence,
                 severity=severity,
                 message=(
-                    f"'{dep.name}' is {kind_text} away from the well-known "
-                    f"package '{known_raw}' and is not itself a known package "
-                    "— possible typosquat"
+                    f"'{dep.name}' is {_KIND_TEXT[kind]} away from the well-known "
+                    f"package '{known}' and is not on the popular-package list itself "
+                    f"— possible typosquat.{how}"
                 ),
                 remediation=(
-                    f"Verify the dependency name. If you meant '{known_raw}', "
-                    f"remove '{dep.name}' and pin '{known_raw}' explicitly. "
+                    f"Verify the dependency name. If you meant '{known}', "
+                    f"remove '{dep.name}' and pin '{known}' explicitly. "
                     "If the name is intentional, confirm the package's "
                     "provenance before trusting it."
                 ),
             )
         )
+
+    findings.extend(_masquerading_aliases(ctx, corpus))
     return findings
+
+
+def _masquerading_aliases(ctx: ScanContext, corpus: Corpus) -> Iterator[Finding]:
+    for dep in ctx.declared:
+        if not dep.alias or dep.ecosystem not in ("npm", "cargo", "go"):
+            continue
+        if (
+            not corpus.is_known(dep.alias, dep.ecosystem)
+            or corpus.is_known(dep.name, dep.ecosystem)
+            or corpus.owner_is_known(dep.name, dep.ecosystem)
+        ):
+            continue
+        yield Finding(
+            rule_id="R1-ALIAS",
+            package=dep,
+            evidence=Evidence(dep.declared_in, 0, f"{dep.alias} -> {dep.name} {dep.version}".strip()),
+            confidence=Confidence.MEDIUM,
+            # Go projects replace modules with forks routinely.
+            severity=Severity.LOW if dep.ecosystem == "go" else Severity.MEDIUM,
+            message=(
+                f"code that imports '{dep.alias}' gets '{dep.name}' instead, "
+                "a package the popularity corpus does not know"
+            ),
+            remediation=f"Confirm '{dep.name}' is the fork you intended, and who maintains it.",
+            content_hash=dep.name,
+        )

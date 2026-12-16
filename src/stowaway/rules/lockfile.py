@@ -1,24 +1,29 @@
-"""R4 — Lockfile integrity: drift, integrity hashes, registry URLs."""
+"""R4 — Lockfile integrity: drift, hashes, swapped packages, where code comes from."""
 
 from __future__ import annotations
 
 import re
-from urllib.parse import urlparse
+from collections import Counter, defaultdict
+from collections.abc import Iterator
+from urllib.parse import unquote
 
 from stowaway.core.corpus import Corpus
 from stowaway.core.models import (
     Confidence,
     Evidence,
     Finding,
+    LockedPackage,
+    PackageRef,
     ScanContext,
     Severity,
+    url_host,
 )
 
 CATALOG = [
     {
         "id": "R4-DRIFT",
         "name": "Manifest/lockfile drift",
-        "description": "Direct dependencies missing from the lockfile, or locked versions incompatible with the declared range (conservative major-version check).",
+        "description": "Direct dependencies missing from the lockfile beside their manifest, or locked versions incompatible with the declared range (conservative major-version check).",
         "fp_note": "Workspace tooling and intentional overrides cause benign drift; treat as a review prompt.",
     },
     {
@@ -28,10 +33,22 @@ CATALOG = [
         "fp_note": "Old lockfiles predate sha512 defaults; regenerate rather than panic.",
     },
     {
+        "id": "R4-MISMATCH",
+        "name": "Swapped package",
+        "description": "A lockfile entry downloads a different package or version than the one it claims to be. This is how a lockfile-only pull request injects code.",
+        "fp_note": "Rare. Aliases are recognized and excluded; some private registries use unusual URLs.",
+    },
+    {
         "id": "R4-REGISTRY",
         "name": "Registry URL anomalies",
-        "description": "Resolved URLs pointing at non-standard registries, http:// where https:// is standard, or IP-literal registry hosts.",
-        "fp_note": "Legitimate private mirrors are common — surfaced, not condemned. Pair with drift before alarm.",
+        "description": "Resolved URLs pointing at non-standard registries, http:// where https:// is standard, or IP-literal registry hosts. A registry most of the lockfile uses is reported once, as a mirror.",
+        "fp_note": "Private mirrors are common. Name yours with --trusted-registry HOST to silence this.",
+    },
+    {
+        "id": "R4-SOURCE",
+        "name": "Non-registry source",
+        "description": "A dependency installs from a git repository or a plain URL instead of a registry, so it has no published, immutable version.",
+        "fp_note": "Often deliberate for forks. Pinning a full commit hash makes it reproducible and lowers the priority.",
     },
 ]
 
@@ -48,213 +65,304 @@ _CARGO_STANDARD_SOURCES = (
 )
 
 _IP_HOST_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
+_SIMPLE_RANGE_RE = re.compile(r"^[\^~=v\s]*(\d+)(?:\.[\dx*]+){0,2}(?:[-+][\w.+-]*)?$")
 _MAJOR_RE = re.compile(r"(\d+)")
-
-
-def _major(version: str) -> int | None:
-    m = _MAJOR_RE.search(version)
-    return int(m.group(1)) if m else None
+_COMMIT_RE = re.compile(r"[#@]([0-9a-f]{40}|[0-9a-f]{64})\b")
+_NPM_TARBALL_RE = re.compile(r"/((?:@[^/]+/)?[^/]+)/-/([^/?#]+)\.tgz")
+_MIRROR_MIN_PACKAGES = 3
 
 
 def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
-    findings: list[Finding] = []
-    if not ctx.locked and not ctx.lockfile_paths:
-        return findings
-
-    locked_by_name: dict[str, list] = {}
-    for lp in ctx.locked:
-        locked_by_name.setdefault(lp.ref.normalized, []).append(lp)
-
-    declared_names = {d.normalized for d in ctx.declared}
-
-    # ---- drift: declared direct dep missing from the lockfile -------------
-    if ctx.locked:
-        for dep in ctx.declared:
-            if dep.normalized not in locked_by_name:
-                findings.append(
-                    Finding(
-                        rule_id="R4-DRIFT",
-                        package=dep,
-                        evidence=Evidence(
-                            file_path=dep.declared_in,
-                            line=0,
-                            snippet=f"{dep.name} {dep.version}".strip(),
-                        ),
-                        confidence=Confidence.MEDIUM,
-                        severity=Severity.MEDIUM,
-                        message=(
-                            f"'{dep.name}' is declared in the manifest but "
-                            "absent from the lockfile — the lock does not "
-                            "cover what will be installed"
-                        ),
-                        remediation="Regenerate the lockfile and commit it together with the manifest.",
-                    )
-                )
-
-    for lp in ctx.locked:
-        name = lp.ref.name
-        eco = ctx.ecosystem
-
-        # ---- drift: top-level locked package not declared ------------------
-        if lp.depth <= 1 and eco in ("go",) and lp.ref.normalized not in declared_names:
-            # go.sum legitimately includes transitive modules; only flag the
-            # reverse direction (declared-but-missing) elsewhere. Skip here.
-            pass
-
-        # ---- drift: declared range vs locked version (conservative) --------
-        declared = next((d for d in ctx.declared if d.normalized == lp.ref.normalized), None)
-        if declared and declared.version and lp.ref.version:
-            dmaj, lmaj = _major(declared.version), _major(lp.ref.version)
-            range_is_major_bound = declared.version.strip().startswith(("^", "~", "=", "==")) or declared.version.strip()[0:1].isdigit()
-            if (
-                dmaj is not None
-                and lmaj is not None
-                and range_is_major_bound
-                and dmaj != lmaj
-            ):
-                findings.append(
-                    Finding(
-                        rule_id="R4-DRIFT",
-                        package=lp.ref,
-                        evidence=Evidence(
-                            file_path=lp.lockfile_path,
-                            line=lp.line,
-                            snippet=f"declared {declared.version!r} but locked {lp.ref.version!r}",
-                        ),
-                        confidence=Confidence.MEDIUM,
-                        severity=Severity.MEDIUM,
-                        message=(
-                            f"'{name}' locked at {lp.ref.version} which is "
-                            f"outside the declared range {declared.version} — "
-                            "lockfile drift"
-                        ),
-                        remediation="Regenerate the lockfile; verify the locked version was not swapped.",
-                    )
-                )
-
-        # ---- integrity hashes ---------------------------------------------
-        if eco == "npm" and lp.registry_url and lp.ref.version:
-            if not lp.integrity:
-                findings.append(
-                    Finding(
-                        rule_id="R4-HASH",
-                        package=lp.ref,
-                        evidence=Evidence(
-                            file_path=lp.lockfile_path,
-                            line=lp.line,
-                            snippet=f"{name}@{lp.ref.version}: no integrity field",
-                        ),
-                        confidence=Confidence.MEDIUM,
-                        severity=Severity.MEDIUM,
-                        message=f"lockfile entry for '{name}' has no integrity hash",
-                        remediation="Regenerate the lockfile with a current npm to restore integrity pinning.",
-                    )
-                )
-            elif lp.integrity.startswith("sha1-"):
-                findings.append(
-                    Finding(
-                        rule_id="R4-HASH",
-                        package=lp.ref,
-                        evidence=Evidence(
-                            file_path=lp.lockfile_path,
-                            line=lp.line,
-                            snippet=lp.integrity[:60],
-                        ),
-                        confidence=Confidence.MEDIUM,
-                        severity=Severity.MEDIUM,
-                        message=(
-                            f"integrity hash for '{name}' uses sha1 where "
-                            "sha512 is standard — algorithm downgrade"
-                        ),
-                        remediation="Regenerate the lockfile; sha1 pins are forgeable in principle and outdated in practice.",
-                    )
-                )
-        if eco == "cargo" and lp.registry_url.startswith(("registry+", "sparse+")) and not lp.integrity:
-            findings.append(
-                Finding(
-                    rule_id="R4-HASH",
-                    package=lp.ref,
-                    evidence=Evidence(
-                        file_path=lp.lockfile_path,
-                        line=lp.line,
-                        snippet=f"{name} {lp.ref.version}: no checksum",
-                    ),
-                    confidence=Confidence.MEDIUM,
-                    severity=Severity.MEDIUM,
-                    message=f"Cargo.lock entry for '{name}' has no checksum",
-                    remediation="Regenerate Cargo.lock; registry packages should always carry a checksum.",
-                )
-            )
-
-        # ---- registry URLs -------------------------------------------------
-        url = lp.registry_url
-        if url and eco == "cargo":
-            if not any(url.startswith(s) for s in _CARGO_STANDARD_SOURCES) and url:
-                findings.append(
-                    _registry_finding(
-                        lp,
-                        f"'{name}' resolves from non-standard source: {url}",
-                        Severity.HIGH,
-                        Confidence.MEDIUM,
-                    )
-                )
-        elif url and url.startswith(("http://", "https://")):
-            parsed = urlparse(url)
-            host = (parsed.hostname or "").lower()
-            standard = _STANDARD_REGISTRY_HOSTS.get(eco, set())
-            if parsed.scheme == "http":
-                findings.append(
-                    _registry_finding(
-                        lp,
-                        f"'{name}' resolves over plaintext http: {url}",
-                        Severity.HIGH,
-                        Confidence.HIGH,
-                    )
-                )
-            if host and _IP_HOST_RE.match(host):
-                findings.append(
-                    _registry_finding(
-                        lp,
-                        f"'{name}' resolves from an IP-literal host: {url}",
-                        Severity.HIGH,
-                        Confidence.HIGH,
-                    )
-                )
-            elif host and host not in standard:
-                findings.append(
-                    _registry_finding(
-                        lp,
-                        f"'{name}' resolves from non-standard registry host '{host}'",
-                        Severity.HIGH,
-                        Confidence.MEDIUM,
-                    )
-                )
-
-    # ---- go.sum: declared module missing ----------------------------------
-    if ctx.ecosystem == "go" and ctx.locked:
-        locked_names = {lp.ref.normalized for lp in ctx.locked}
-        for dep in ctx.declared:
-            if dep.normalized not in locked_names:
-                # already covered by the generic drift check above
-                continue
-    return findings
+    return [
+        *_drift(ctx),
+        *_integrity(ctx),
+        *_mismatches(ctx),
+        *_registries(ctx, corpus),
+        *_sources(ctx),
+    ]
 
 
-def _registry_finding(lp, message: str, severity: Severity, confidence: Confidence) -> Finding:
+def _finding(
+    rule_id: str,
+    ref: PackageRef,
+    evidence: Evidence,
+    severity: Severity,
+    confidence: Confidence,
+    message: str,
+    remediation: str,
+) -> Finding:
     return Finding(
-        rule_id="R4-REGISTRY",
-        package=lp.ref,
-        evidence=Evidence(
-            file_path=lp.lockfile_path,
-            line=lp.line,
-            snippet=lp.registry_url[:200],
-        ),
+        rule_id=rule_id,
+        package=ref,
+        evidence=evidence,
         confidence=confidence,
         severity=severity,
         message=message,
-        remediation=(
-            "If this is your private mirror, add it to your accepted "
-            "configuration; otherwise regenerate the lockfile against the "
-            "standard registry and diff the result."
-        ),
+        remediation=remediation,
+        content_hash=evidence.snippet,
     )
+
+
+# -- drift -------------------------------------------------------------------
+
+
+def _folder(path: str) -> str:
+    return path.rpartition("/")[0]
+
+
+def _major(version: str) -> str:
+    m = _MAJOR_RE.search(version)
+    return m.group(1) if m else ""
+
+
+def _drift(ctx: ScanContext) -> Iterator[Finding]:
+    """Compare each manifest with the lockfiles in the same folder. A manifest
+    without one (an example, a workspace member) has nothing to drift from."""
+    locked: dict[str, dict[str, list[LockedPackage]]] = defaultdict(lambda: defaultdict(list))
+    for lp in ctx.locked:
+        by_name = locked[_folder(lp.lockfile_path)]
+        by_name[lp.ref.normalized].append(lp)
+        if lp.ref.alias:
+            by_name[lp.ref.alias.lower()].append(lp)
+
+    seen: set[tuple[str, str]] = set()
+    for dep in ctx.declared:
+        folder = _folder(dep.declared_in)
+        if folder not in locked or (folder, dep.normalized) in seen:
+            continue
+        if dep.ecosystem != ctx.ecosystem or dep.version == "v0.0.0":
+            continue  # Go's placeholder for a module that lives in this repo
+        if "requirements" in dep.declared_in or "constraints" in dep.declared_in:
+            continue  # a separate pip workflow; poetry.lock does not cover it
+        seen.add((folder, dep.normalized))
+        entries = locked[folder].get(dep.normalized)
+        if not entries:
+            yield _finding(
+                "R4-DRIFT",
+                dep,
+                Evidence(dep.declared_in, 0, f"{dep.name} {dep.version}".strip()),
+                Severity.MEDIUM,
+                Confidence.MEDIUM,
+                f"'{dep.name}' is declared in the manifest but absent from the lockfile "
+                "— the lock does not cover what will be installed",
+                "Regenerate the lockfile and commit it together with the manifest.",
+            )
+            continue
+        m = _SIMPLE_RANGE_RE.match(dep.version)
+        if not m or dep.source:
+            continue
+        top = min(lp.depth for lp in entries)
+        direct = [lp for lp in entries if lp.depth == top and lp.ref.version]
+        if direct and all(_major(lp.ref.version) != m.group(1) for lp in direct):
+            lp = direct[0]
+            yield _finding(
+                "R4-DRIFT",
+                lp.ref,
+                Evidence(
+                    lp.lockfile_path, lp.line, f"declared {dep.version!r} but locked {lp.ref.version!r}"
+                ),
+                Severity.MEDIUM,
+                Confidence.MEDIUM,
+                f"'{lp.ref.name}' locked at {lp.ref.version} which is outside the declared "
+                f"range {dep.version} — lockfile drift",
+                "Regenerate the lockfile; verify the locked version was not swapped.",
+            )
+
+
+# -- integrity hashes --------------------------------------------------------
+
+
+def _integrity(ctx: ScanContext) -> Iterator[Finding]:
+    for lp in ctx.locked:
+        name, version = lp.ref.name, lp.ref.version
+        where = (lp.lockfile_path, lp.line)
+        if ctx.ecosystem == "npm" and not lp.ref.source:
+            remote = lp.registry_url.startswith(("http://", "https://"))
+            if remote and version and not lp.integrity:
+                yield _finding(
+                    "R4-HASH",
+                    lp.ref,
+                    Evidence(*where, f"{name}@{version}: no integrity field"),
+                    Severity.MEDIUM,
+                    Confidence.MEDIUM,
+                    f"lockfile entry for '{name}' has no integrity hash",
+                    "Regenerate the lockfile with a current npm to restore integrity pinning.",
+                )
+            elif lp.integrity.startswith("sha1-"):
+                yield _finding(
+                    "R4-HASH",
+                    lp.ref,
+                    Evidence(*where, lp.integrity[:60]),
+                    Severity.MEDIUM,
+                    Confidence.MEDIUM,
+                    f"integrity hash for '{name}' uses sha1 where sha512 is standard — algorithm downgrade",
+                    "Regenerate the lockfile; sha1 pins are forgeable in principle and outdated in practice.",
+                )
+        elif (
+            ctx.ecosystem == "cargo"
+            and lp.registry_url.startswith(("registry+", "sparse+"))
+            and not lp.integrity
+        ):
+            yield _finding(
+                "R4-HASH",
+                lp.ref,
+                Evidence(*where, f"{name} {version}: no checksum"),
+                Severity.MEDIUM,
+                Confidence.MEDIUM,
+                f"Cargo.lock entry for '{name}' has no checksum",
+                "Regenerate Cargo.lock; registry packages should always carry a checksum.",
+            )
+
+
+# -- swapped packages --------------------------------------------------------
+
+
+def _mismatches(ctx: ScanContext) -> Iterator[Finding]:
+    if ctx.ecosystem != "npm":
+        return
+    # Names each manifest asks for by their own name, so that a lock entry
+    # quietly aliasing one of them to something else stands out.
+    plain = {
+        (_folder(d.declared_in), d.normalized) for d in ctx.declared if not d.alias and not d.source
+    }
+    for lp in ctx.locked:
+        claimed, actual = "", ""
+        m = _NPM_TARBALL_RE.search(unquote(lp.registry_url))
+        if m:
+            url_name, filename = m.group(1), m.group(2)
+            expected = f"{lp.ref.name.rsplit('/', 1)[-1]}-{lp.ref.version}"
+            if url_name.lower() != lp.ref.name.lower():
+                claimed, actual = lp.ref.name, url_name
+            elif lp.ref.version and filename.split("+")[0] != expected.split("+")[0]:
+                claimed, actual = f"{lp.ref.name} {lp.ref.version}", f"{filename}.tgz"
+        alias = lp.ref.alias
+        if not claimed and alias and lp.depth <= 1:
+            if (_folder(lp.lockfile_path), alias.lower()) in plain:
+                claimed, actual = alias, lp.ref.name
+        if not claimed and lp.ref.source == "git" and lp.depth <= 1:
+            if (_folder(lp.lockfile_path), lp.ref.normalized) in plain:
+                claimed, actual = lp.ref.name, "code from a git repository"
+        if claimed:
+            yield _finding(
+                "R4-MISMATCH",
+                lp.ref,
+                Evidence(lp.lockfile_path, lp.line, f"{claimed} -> {lp.registry_url or actual}"[:200]),
+                Severity.HIGH,
+                Confidence.HIGH,
+                f"the lockfile entry for '{claimed}' installs '{actual}' instead",
+                "Do not install. Find the commit that changed this line, then regenerate the lockfile from the manifest.",
+            )
+
+
+# -- registries --------------------------------------------------------------
+
+_REGISTRY_FIX = (
+    "If this is your own registry, pass --trusted-registry {host}. Otherwise "
+    "regenerate the lockfile against the standard registry and diff the result."
+)
+
+
+def _registry_host(lp: LockedPackage) -> str:
+    return url_host(lp.registry_url)
+
+
+def _registries(ctx: ScanContext, corpus: Corpus) -> Iterator[Finding]:
+    standard = _STANDARD_REGISTRY_HOSTS.get(ctx.ecosystem, set())
+    odd: dict[str, list[LockedPackage]] = defaultdict(list)
+    hosts: Counter[str] = Counter()
+    for lp in ctx.locked:
+        url = lp.registry_url
+        if not url or lp.ref.source == "git":
+            continue
+        host = _registry_host(lp)
+        if not host:
+            continue
+        hosts[host] += 1
+        if host in corpus.trusted_registries:
+            continue
+        if "http://" in url[:20]:
+            yield _registry_finding(
+                lp, host, f"'{lp.ref.name}' resolves over plaintext http: {url}", Confidence.HIGH
+            )
+        if _IP_HOST_RE.match(host):
+            yield _registry_finding(
+                lp, host, f"'{lp.ref.name}' resolves from an IP-literal host: {url}", Confidence.HIGH
+            )
+        elif not url.startswith(_CARGO_STANDARD_SOURCES) and host not in standard:
+            odd[host].append(lp)
+
+    total = sum(hosts.values())
+    for host, packages in sorted(odd.items()):
+        if len(packages) >= _MIRROR_MIN_PACKAGES and len(packages) * 2 > total:
+            # The whole project resolves here: a company mirror, most likely.
+            first = packages[0]
+            yield _finding(
+                "R4-REGISTRY",
+                PackageRef(f"<registry:{host}>", f"<registry:{host}>", ctx.ecosystem),
+                Evidence(first.lockfile_path, first.line, host),
+                Severity.LOW,
+                Confidence.LOW,
+                f"{len(packages)} packages resolve from '{host}', which looks like a private mirror",
+                _REGISTRY_FIX.format(host=host),
+            )
+            continue
+        for lp in packages:
+            yield _registry_finding(
+                lp,
+                host,
+                f"'{lp.ref.name}' resolves from non-standard registry host '{host}'",
+                Confidence.MEDIUM,
+            )
+
+
+def _registry_finding(lp: LockedPackage, host: str, message: str, confidence: Confidence) -> Finding:
+    return _finding(
+        "R4-REGISTRY",
+        lp.ref,
+        Evidence(lp.lockfile_path, lp.line, lp.registry_url[:200]),
+        Severity.HIGH,
+        confidence,
+        message,
+        _REGISTRY_FIX.format(host=host),
+    )
+
+
+# -- git and URL dependencies ------------------------------------------------
+
+
+def _sources(ctx: ScanContext) -> Iterator[Finding]:
+    locked_git = {lp.ref.normalized for lp in ctx.locked if lp.ref.source == "git"}
+    for dep in ctx.declared:
+        if not dep.source:
+            continue
+        url = dep.resolved_from
+        insecure = re.match(r"(git\+)?http://|git://", url)
+        pinned = bool(_COMMIT_RE.search(url)) or (dep.source == "git" and dep.normalized in locked_git)
+        if insecure:
+            severity, what = Severity.HIGH, "over an unencrypted connection"
+        elif pinned:
+            severity, what = Severity.LOW, "pinned to a commit"
+        else:
+            severity, what = Severity.MEDIUM, "without pinning a commit or a hash"
+        yield _finding(
+            "R4-SOURCE",
+            dep,
+            Evidence(dep.declared_in, 0, f"{dep.name}: {url}"[:200]),
+            severity,
+            Confidence.HIGH,
+            f"'{dep.name}' installs from a {'git repository' if dep.source == 'git' else 'plain URL'}, {what}",
+            "Prefer a registry release. If you need this source, pin the full commit hash and use https.",
+        )
+    # Transitive git dependencies: something you chose pulls unreviewed code.
+    direct = {d.normalized for d in ctx.declared}
+    for lp in ctx.locked:
+        if lp.ref.source == "git" and lp.ref.normalized not in direct:
+            yield _finding(
+                "R4-SOURCE",
+                lp.ref,
+                Evidence(lp.lockfile_path, lp.line, lp.registry_url[:200]),
+                Severity.LOW,
+                Confidence.HIGH,
+                f"'{lp.ref.name}' is pulled in from a git repository, not a registry",
+                "Find which dependency needs it and whether a published release exists.",
+            )

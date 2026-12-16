@@ -12,8 +12,8 @@ Stowaway is pre-1.0. Security fixes land on `main` and in the next release.
 
 | Version | Supported |
 |---|---|
-| `0.1.x` | ✅ |
-| `< 0.1` | ❌ |
+| `0.2.x` | ✅ |
+| `< 0.2` | ❌ |
 
 ## Reporting a vulnerability
 
@@ -43,8 +43,12 @@ modes are specific:
 - **Code execution** — Stowaway is static-only; scanned code is **never
   executed**. Any path that executes, `eval`s, or imports scanned content is a
   critical vulnerability.
-- **Network access at scan time** — Stowaway is offline by design. Any scan-time
-  network I/O is a vulnerability (and a broken promise).
+- **Network access during a scan** — only `stowaway update` may use the network.
+  Any other command that does is a vulnerability.
+- **A project that silences its own scan** — for example through its
+  `.gitignore`, a `stowaway.toml` or a crafted name that rewrites the terminal.
+- **MCP output that carries instructions** — file contents from a scanned project
+  reaching a model through `stowaway mcp`.
 - **Denial of service** — a crafted input causing unbounded CPU, memory, or
   recursion (ReDoS, decompression/decode amplification, deep-nesting
   `RecursionError`). Parsers cap file sizes, bound `.gitignore` cost, and catch
@@ -62,8 +66,8 @@ documents its false-positive modes on purpose.
 - **Zero runtime dependencies.** A security tool's own dependency tree is an
   attack surface; Stowaway is standard-library only. This is enforced by
   `dependencies = []` in [pyproject.toml](pyproject.toml).
-- **Offline, static, deterministic.** No network at scan time, no execution of
-  scanned code, same input → byte-identical output (apart from a single report
+- **Offline, static, deterministic.** No network during a scan (a test checks that
+  only `update.py` imports networking), no execution of scanned code, same input → byte-identical output (apart from a single report
   timestamp).
 - **Defensive parsing.** All reads are size-capped and root-confined; malformed
   input yields a LOW finding, never a crash.

@@ -3,6 +3,7 @@ build.rs — Cargo's install/build-time execution vector."""
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -11,12 +12,37 @@ from stowaway.core.models import InstallScript, LockedPackage, PackageRef, ScanC
 from stowaway.ecosystems.base import (
     MAX_SCRIPT_BYTES,
     Ecosystem,
+    first_lines,
     malformed_finding,
     read_text_capped,
     rel,
 )
 
 _DEP_SECTIONS = ("dependencies", "dev-dependencies", "build-dependencies")
+_NAME_RE = re.compile(r'^name = "([^"]+)"')
+
+
+def _declared_ref(key: str, spec: object, manifest: str) -> PackageRef | None:
+    name, version, git = key, "", ""
+    if isinstance(spec, str):
+        version = spec
+    elif isinstance(spec, dict):
+        if "path" in spec or spec.get("workspace"):
+            return None  # local, or declared once in the workspace root
+        version = str(spec.get("version", ""))
+        name = str(spec.get("package", key))  # `log = { package = "other" }`
+        if spec.get("git"):
+            git = f"git+{spec['git']}" + (f"#{spec['rev']}" if spec.get("rev") else "")
+    return PackageRef(
+        name=name,
+        normalized=normalize_name(name, "cargo"),
+        ecosystem="cargo",
+        version=version,
+        declared_in=manifest,
+        resolved_from=git,
+        source="git" if git else "",
+        alias=key if key != name else "",
+    )
 
 
 class CargoEcosystem(Ecosystem):
@@ -54,27 +80,25 @@ class CargoEcosystem(Ecosystem):
             declared_in=manifest_rel,
         )
 
-        for section in _DEP_SECTIONS:
-            deps = data.get(section)
+        tables = [data.get(section) for section in _DEP_SECTIONS]
+        workspace = data.get("workspace")
+        if isinstance(workspace, dict):
+            tables.append(workspace.get("dependencies"))
+        targets = data.get("target")
+        for target in targets.values() if isinstance(targets, dict) else []:
+            if isinstance(target, dict):
+                tables += [target.get(section) for section in _DEP_SECTIONS]
+        patches = data.get("patch")
+        for patch in patches.values() if isinstance(patches, dict) else []:
+            tables.append(patch)  # [patch.crates-io] silently swaps a crate
+
+        for deps in tables:
             if not isinstance(deps, dict):
                 continue
-            for name, spec in sorted(deps.items()):
-                version = ""
-                if isinstance(spec, str):
-                    version = spec
-                elif isinstance(spec, dict):
-                    version = str(spec.get("version", ""))
-                    if "path" in spec:
-                        continue  # local path dependency: not a registry package
-                ctx.declared.append(
-                    PackageRef(
-                        name=name,
-                        normalized=normalize_name(name, "cargo"),
-                        ecosystem="cargo",
-                        version=version,
-                        declared_in=manifest_rel,
-                    )
-                )
+            for key, spec in sorted(deps.items()):
+                ref = _declared_ref(str(key), spec, manifest_rel)
+                if ref is not None:
+                    ctx.declared.append(ref)
 
         # Queue build.rs (explicit `build = "..."` or the conventional file).
         build_file = "build.rs"
@@ -98,21 +122,16 @@ class CargoEcosystem(Ecosystem):
             ctx.findings.append(malformed_finding(ctx, path, str(exc)))
             return
         lock_rel = rel(path, ctx)
-        lines = text.splitlines()
-
-        def line_of(name: str) -> int:
-            needle = f'name = "{name}"'
-            for i, ln in enumerate(lines, start=1):
-                if needle in ln:
-                    return i
-            return 0
-
+        lines = first_lines(text, _NAME_RE)
         packages = data.get("package", [])
         if isinstance(packages, list):
             for pkg in packages:
                 if not isinstance(pkg, dict) or "name" not in pkg:
                     continue
                 name = str(pkg["name"])
+                source = str(pkg.get("source", ""))
+                if not source:
+                    continue  # a workspace member or path dependency
                 ctx.locked.append(
                     LockedPackage(
                         ref=PackageRef(
@@ -121,12 +140,13 @@ class CargoEcosystem(Ecosystem):
                             ecosystem="cargo",
                             version=str(pkg.get("version", "")),
                             declared_in=lock_rel,
-                            resolved_from=str(pkg.get("source", "")),
+                            resolved_from=source,
+                            source="git" if source.startswith("git+") else "",
                         ),
                         integrity=str(pkg.get("checksum", "")),
-                        registry_url=str(pkg.get("source", "")),
+                        registry_url=source,
                         lockfile_path=lock_rel,
-                        line=line_of(name),
+                        line=lines.get(name, 0),
                         depth=1,
                     )
                 )
@@ -144,6 +164,7 @@ class CargoEcosystem(Ecosystem):
                     source=source[:MAX_SCRIPT_BYTES],
                     language="rust",
                     origin="build.rs",
+                    full_size=len(source),
                 )
             )
         self._build_rs_paths.clear()

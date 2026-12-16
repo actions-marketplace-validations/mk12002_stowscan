@@ -9,29 +9,34 @@ box.
 
 ```
 src/stowaway/
-├── core/                 # depends on NOTHING internal
-│   ├── models.py         # shared data types (Finding, PackageRef, ScanContext, Report)
-│   ├── risk.py           # severity + confidence + corroboration -> priority, score
-│   ├── corpus.py         # popularity corpus + name-matching algorithms
-│   ├── baseline.py       # VEX-lite suppression
-│   └── engine.py         # the orchestrator (the one core module allowed to import up)
-├── ecosystems/           # depends on core
-│   ├── base.py           # the Ecosystem ABC + the sanctioned safe-read helpers
-│   ├── npm_eco.py  pypi_eco.py  go_eco.py  cargo_eco.py
-├── rules/                # depends on core + corpus
-│   ├── typosquat.py (R1)  confusion.py (R2)  behavior.py (R3/B1–B7)
-│   ├── lockfile.py (R4)   structure.py (R5)
-├── emitters/             # depends on core
-│   ├── json_emitter.py  html_emitter.py  sarif_emitter.py
-├── data/popularity/      # bundled static corpus (npm.txt, pypi.txt, go.txt, cargo.txt)
-└── cli.py                # the command-line entry point (wires everything)
+├── core/                 # depends on nothing internal, except the engine
+│   ├── models.py         # shared data types
+│   ├── risk.py           # findings -> priority and score
+│   ├── corpus.py         # popular names and name matching
+│   ├── intel.py          # known-malicious names, read from local files
+│   ├── baseline.py       # accepted findings
+│   ├── config.py         # stowaway.toml
+│   └── engine.py         # discover -> collect -> scan
+├── ecosystems/           # file formats -> ScanContext
+│   ├── base.py           # the Ecosystem interface and the safe-read helpers
+│   ├── npm_eco.py  npm_locks.py  pypi_eco.py  go_eco.py  cargo_eco.py
+│   ├── repo_eco.py       # auto-run files, workflows, install policy
+│   └── hooks.py          # follows a hook command to the files it runs
+├── rules/                # ScanContext -> findings
+│   ├── typosquat.py (R1)  confusion.py (R2)  behavior.py (R3)  lockfile.py (R4)
+│   ├── structure.py (R5)  malware.py (R6)    repo.py (R7, R8, R9)
+├── emitters/             # Report -> text, JSON, HTML, SARIF, Markdown
+├── data/                 # popular names and malware names
+├── diff.py  check.py     # compare two states; judge one name
+├── mcp_server.py         # the same two abilities for coding agents
+├── update.py             # the only module that uses the network
+└── cli.py
 ```
 
 ## The dependency rule
 
-Dependencies point in **one direction only — toward a stable `core`**. Nothing in
-`core/models.py`, `core/risk.py`, `core/corpus.py`, or `core/baseline.py` imports
-from `ecosystems`, `rules`, or `emitters`.
+Dependencies point in **one direction only — toward a stable `core`**. Apart from
+`core/engine.py`, nothing in `core` imports from `ecosystems`, `rules`, or `emitters`.
 
 ```mermaid
 flowchart TD
@@ -67,17 +72,17 @@ A single scan is one pass through six stages:
 flowchart LR
   A[Project directory] --> B[1 · Walk &amp; discover]
   B --> C[2 · Per-ecosystem parse → ScanContext]
-  C --> D[3 · Run 5 rules → Findings]
+  C --> D[3 · Run the rules → Findings]
   D --> E[4 · Risk model → priorities + score]
   E --> F[5 · Finalize → stable sort]
-  F --> G[6 · Emit → JSON / HTML / SARIF + exit code]
+  F --> G[6 · Emit → report + exit code]
 ```
 
 | Stage | Where | What it does |
 |---|---|---|
-| 1 Walk & discover | `engine.walk_project` | Recurse the tree, skip vendored dirs & `.gitignore`d paths, never follow symlinks, cap files walked; return only the allow-listed manifest/lockfile names. |
-| 2 Parse | `Ecosystem.scan` | Each ecosystem turns its raw formats into a uniform `ScanContext` of `PackageRef` / `LockedPackage` / `InstallScript`. The **only** stage that touches file formats. |
-| 3 Rules | `rules/*.run(ctx, corpus)` | Five pure functions produce `Finding`s from the context. |
+| 1 Walk & discover | `engine.discover` | Recurse the tree, set installed packages aside, never follow links, cap files walked; return only allow-listed names, and list what was not covered. |
+| 2 Parse | `Ecosystem.scan` | Each ecosystem turns its raw formats into a uniform `ScanContext` of `PackageRef` / `LockedPackage` / `InstallScript` / `RepoFile` / `PackageIndex`. The **only** stage that touches file formats. |
+| 3 Rules | `rules/*.run(ctx, corpus)` | Pure functions produce `Finding`s from the context. |
 | 4 Risk model | `risk.apply_risk_model` | Group by package → per-package `RiskAssessment` (P0–P3), project score (0–100). Combination escalation and corroboration happen here. |
 | 5 Finalize | `Report.finalize` | Stable sort of everything, so output is deterministic. |
 | 6 Emit + gate | `emitters/*`, `cli` | Serialize to the requested format(s); `--fail-on` sets the exit code. |
@@ -86,28 +91,34 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  subgraph TOP[Wide top: 4 messy formats]
+  subgraph TOP[Wide top: many file formats]
     NPM[npm parser]
     PYPI[PyPI parser]
     GO[Go parser]
     CARGO[Cargo parser]
+    REPO[Repository files]
   end
   NPM --> WAIST
   PYPI --> WAIST
   GO --> WAIST
   CARGO --> WAIST
-  WAIST[["ScanContext — the narrow waist<br/>(PackageRef · LockedPackage · InstallScript)"]]
+  REPO --> WAIST
+  WAIST[["ScanContext — the narrow waist<br/>(PackageRef · LockedPackage · InstallScript · RepoFile)"]]
   WAIST --> R1[R1 typosquat]
   WAIST --> R2[R2 confusion]
   WAIST --> R3[R3 behavior]
   WAIST --> R4[R4 lockfile]
   WAIST --> R5[R5 structure]
-  subgraph BOTTOM[Wide bottom: 5 rules → risk → 3 emitters]
+  WAIST --> R6[R6 known malware]
+  WAIST --> R7[R7–R9 repository]
+  subgraph BOTTOM[Wide bottom: rules → risk → emitters]
     R1
     R2
     R3
     R4
     R5
+    R6
+    R7
   end
 ```
 
@@ -117,8 +128,8 @@ waist. A rule does not know or care whether a `PackageRef` came from
 `package.json` or `Cargo.toml`.
 
 This is why Stowaway supports **N ecosystems and M rules with roughly N + M code,
-not N × M**. Add an ecosystem → all five rules work on it immediately (where
-applicable). Add a rule → it works on all four ecosystems immediately. When you
+not N × M**. Add an ecosystem → R1 to R6 work on it at once, where
+they apply. Add a rule → it works on every ecosystem at once. When you
 extend Stowaway you are almost always adding to the top or the bottom — never
 widening the waist.
 

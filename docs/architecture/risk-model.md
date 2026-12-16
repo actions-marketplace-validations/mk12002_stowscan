@@ -28,15 +28,16 @@ binary download). The detection value is in the **combination**.
 flowchart TD
   F[Findings for one package] --> E{Combination present?}
   E -->|"B1/B2/B3 pair in the same script"| B7[R3-B7 → effective CRITICAL → P0]
-  E -->|"R1 typosquat + any R3 behavior"| RR[R1+R3 corroboration escalation]
+  E -->|"R1 + any R3, both at MEDIUM confidence or better"| RR[R1+R3 corroboration escalation]
   E -->|no| SEV[Map by max severity + confidence + corroboration]
 ```
 
 - **R3-B7** — any **two of B1 (network), B2 (env harvest), B3 (credential
   access)** co-occurring in the *same* install script → effective **CRITICAL** →
   **P0**. The classic exfiltration shape.
-- **R1 + R3** — a typosquatted name that *also* behaves at install time is
-  near-certain malice; independent rules corroborating on one package.
+- **R1 + R3** — a name that imitates another and *also* acts at install time. Weak
+  resemblances do not count: `node-sass` is one affix away from `sass` and downloads a
+  binary, legitimately.
 
 ## Priority precedence
 
@@ -54,8 +55,9 @@ After escalations, the mapping (mirroring the truth table):
 
 The **P0-alone rules** — where a single HIGH/HIGH firing is enough to block —
 are deliberately narrow: `R3-B3` (credential-path access), `R3-B5` (payload
-drop), `R3-B6` (persistence), and `R2` (explicit, user-configured dependency
-confusion). Everything else needs confidence or corroboration to reach P0.
+drop), `R3-B6` (persistence), `R2` (explicit, user-configured dependency
+confusion), `R4-MISMATCH` (a lockfile entry that installs something else) and `R6`
+(listed malware). Everything else needs confidence or corroboration to reach P0.
 
 Two design commitments are visible here:
 
@@ -68,12 +70,12 @@ Two design commitments are visible here:
 ## The project score
 
 ```
-score = max(0, 100 − 40·P0 − 15·P1 − 5·P2 − 1·P3)
+score = max(0, 100 − 40·P0 − 15·P1 − min(30, 5·P2) − min(10, 1·P3))
 ```
 
 A clean project scores **100**; any single **P0 drops it to 60 or below**. The
-formula is printed in every report footer — the score is transparent, never a
-black box.
+P2 and P3 totals are capped, so many small findings never look like an attack. JSON
+and HTML reports print the formula. When nothing could be analyzed there is no score.
 
 ## Why the truth table comes first
 
@@ -85,5 +87,4 @@ without reading the implementation. See
 
 ---
 
-Next: **[Emitters](emitters.md)** — deterministic JSON, self-contained HTML, and
-SARIF.
+Next: **[Emitters](emitters.md)** — the report formats.

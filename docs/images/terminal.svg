@@ -1,38 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 470" font-family="'SF Mono','Cascadia Code','Consolas',monospace" font-size="13.5">
-  <rect width="780" height="470" rx="10" fill="#1b1f27"/>
-  <rect width="780" height="34" rx="10" fill="#2b3240"/>
-  <rect y="24" width="780" height="10" fill="#2b3240"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 573" font-family="'Cascadia Code','SF Mono',Consolas,monospace" font-size="13">
+  <title>Output of stowaway scan on the npm test fixture, long lines shortened</title>
+  <rect width="900" height="573" rx="10" fill="#1b1f27"/>
   <circle cx="20" cy="17" r="6" fill="#ec6a5f"/>
   <circle cx="40" cy="17" r="6" fill="#f4bf50"/>
   <circle cx="60" cy="17" r="6" fill="#61c554"/>
-  <text x="390" y="21" fill="#8b95a5" text-anchor="middle" font-size="12">stowaway — supply-chain scan</text>
-
-  <text x="18" y="62" fill="#61c554">$</text>
-  <text x="34" y="62" fill="#e6e9ef">stowaway scan . --format all --fail-on P0 --internal-prefix mycorp-</text>
-
-  <text x="18" y="90" fill="#c9d1dc">stowaway v0.1.0 — scanned .</text>
-  <text x="34" y="112" fill="#8b95a5">ecosystems: <tspan fill="#c9d1dc">npm</tspan></text>
-
-  <text x="34" y="134" fill="#8b95a5">score <tspan fill="#ec6a5f" font-weight="bold">0/100</tspan> |
-    <tspan fill="#ec6a5f">P0:2</tspan> <tspan fill="#e08a4b">P1:2</tspan>
-    <tspan fill="#d6a840">P2:2</tspan> <tspan fill="#7a869a">P3:1</tspan> |
-    <tspan fill="#c9d1dc">12 finding(s)</tspan></text>
-
-  <text x="34" y="156" fill="#7a869a">wrote stowaway-report/stowaway-report.json</text>
-  <text x="34" y="176" fill="#7a869a">wrote stowaway-report/stowaway-report.html</text>
-  <text x="34" y="196" fill="#7a869a">wrote stowaway-report/stowaway-report.sarif</text>
-
-  <text x="18" y="224" fill="#ec6a5f">  FAIL: 2 package(s) at or above P0</text>
-
-  <text x="18" y="256" fill="#61c554">$</text>
-  <text x="34" y="256" fill="#e6e9ef">echo $?  <tspan fill="#5a6474"># non-zero exit blocks the merge</tspan></text>
-  <text x="34" y="278" fill="#c9d1dc">1</text>
-
-  <rect x="18" y="300" width="744" height="150" rx="6" fill="#232833"/>
-  <text x="34" y="326" fill="#8b95a5" font-size="12">Two P0 packages found:</text>
-  <text x="34" y="350" fill="#ec6a5f" font-weight="bold">● example-fixture-app</text>
-  <text x="52" y="370" fill="#a9b3c4" font-size="12">R3-B1 + R3-B2 in one install hook → escalated to CRITICAL (R3-B7)</text>
-  <text x="52" y="388" fill="#a9b3c4" font-size="12">R3-B5 embedded literal decodes to a Linux ELF executable</text>
-  <text x="34" y="414" fill="#ec6a5f" font-weight="bold">● mycorp-auth</text>
-  <text x="52" y="434" fill="#a9b3c4" font-size="12">R2 internal namespace resolves from the public registry (dependency confusion)</text>
+  <text x="18" y="52" fill="#61c554" font-weight="normal" xml:space="preserve">$ stowaway scan --internal-prefix mycorp- --fail-on P0</text>
+  <text x="18" y="71" fill="#c9d1dc" font-weight="normal" xml:space="preserve">stowaway 0.2.0  .</text>
+  <text x="18" y="109" fill="#ff7b72" font-weight="bold" xml:space="preserve"> P0 stop  example-fixture-app  npm</text>
+  <text x="18" y="128" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R3-B1        install-time JS uses a network API (origin: postinstall -&gt; scripts/postinstall.js)</text>
+  <text x="18" y="147" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 scripts/postinstall.js:13  const https = require(&quot;https&quot;); // B1: mentions a network modul…</text>
+  <text x="18" y="166" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R3-B2        install-time JS enumerates the entire environment (origin: postinstall -&gt; scripts/postinst…</text>
+  <text x="18" y="185" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 scripts/postinstall.js:25  const harvested = JSON.stringify(process.env);</text>
+  <text x="18" y="204" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R3-B5        install-time code embeds a literal that decodes to a Linux ELF executable (origin: postins…</text>
+  <text x="18" y="223" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 scripts/postinstall.js:18  embedded literal decodes to a Linux ELF executable (magic 7f454…</text>
+  <text x="18" y="242" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    fix          A native binary or archive packed into an install hook is a payload-drop pattern; do not i…</text>
+  <text x="18" y="280" fill="#ff7b72" font-weight="bold" xml:space="preserve"> P0 stop  mycorp-auth  npm</text>
+  <text x="18" y="299" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R2           &#x27;mycorp-auth&#x27; matches your internal namespace &#x27;mycorp-*&#x27; but resolves from a public regist…</text>
+  <text x="18" y="318" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 package.json  mycorp-auth ^2.1.0</text>
+  <text x="18" y="337" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    fix          Ensure this name is claimed/blocked on the public registry and that your resolver is scope…</text>
+  <text x="18" y="375" fill="#e08a4b" font-weight="bold" xml:space="preserve"> P1 investigate  expresz  npm</text>
+  <text x="18" y="394" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R1           &#x27;expresz&#x27; is a keyboard-adjacent substitution away from the well-known package &#x27;express&#x27; a…</text>
+  <text x="18" y="413" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 package.json  expresz ^1.0.0</text>
+  <text x="18" y="432" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    fix          Verify the dependency name. If you meant &#x27;express&#x27;, remove &#x27;expresz&#x27; and pin &#x27;express&#x27; exp…</text>
+  <text x="18" y="470" fill="#7f8a9b" font-weight="normal" xml:space="preserve">[...]</text>
+  <text x="18" y="508" fill="#c9d1dc" font-weight="normal" xml:space="preserve">score 0/100</text>
+  <text x="18" y="527" fill="#c9d1dc" font-weight="normal" xml:space="preserve">P0 2  P1 2  P2 2  P3 1  |  4 dependencies, 2 auto-run scripts in npm</text>
+  <text x="18" y="546" fill="#ff7b72" font-weight="bold" xml:space="preserve">FAIL: 2 package(s) at or above P0</text>
 </svg>

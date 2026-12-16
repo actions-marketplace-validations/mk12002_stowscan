@@ -19,19 +19,7 @@ _SARIF_LEVEL = {
 def _rules_block() -> list[dict]:
     from stowaway.rules import rule_catalog
 
-    rules = [
-        {
-            "id": "R0",
-            "name": "MalformedManifest",
-            "shortDescription": {"text": "Manifest or lockfile failed to parse"},
-            "fullDescription": {
-                "text": (
-                    "A manifest/lockfile could not be parsed. Corruption is "
-                    "occasionally deliberate; the file deserves a look."
-                )
-            },
-        }
-    ]
+    rules: list[dict] = []
     for entry in rule_catalog():
         rules.append(
             {
@@ -76,7 +64,7 @@ def to_dict(report: Report) -> dict:
                     }
                 }
             ],
-            "partialFingerprints": {"stowawayFingerprint/v1": f.fingerprint()},
+            "partialFingerprints": {"stowawayFingerprint/v1": f.identity()},
             "properties": {
                 "package": f.package.name,
                 "ecosystem": f.package.ecosystem,
@@ -101,10 +89,20 @@ def to_dict(report: Report) -> dict:
                         "rules": rules,
                     }
                 },
+                "invocations": [
+                    {
+                        "executionSuccessful": True,
+                        "toolExecutionNotifications": [
+                            {"level": "note", "message": {"text": f"not covered: {gap}"}}
+                            for gap in report.gaps
+                        ],
+                    }
+                ],
                 "originalUriBaseIds": {"SRCROOT": {"uri": "file:///"}},
                 "results": results,
                 "properties": {
-                    "projectScore": report.project_score,
+                    "projectScore": None if report.coverage == "none" else report.project_score,
+                    "coverage": report.coverage,
                     "generatedAt": report.generated_at,
                 },
             }

@@ -1,30 +1,92 @@
-"""npm ecosystem parser: package.json, package-lock.json / yarn.lock /
-pnpm-lock.yaml, and install lifecycle hooks (plus JS files they invoke).
-"""
+"""npm ecosystem: package.json, every common lockfile, install hooks, and the
+hooks of packages already installed in node_modules."""
 
 from __future__ import annotations
 
 import json
+import os
 import re
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from stowaway.core.corpus import normalize_name
-from stowaway.core.models import InstallScript, LockedPackage, PackageRef, ScanContext
+from stowaway.core.models import InstallScript, PackageRef, ScanContext
+from stowaway.ecosystems import npm_locks
 from stowaway.ecosystems.base import (
     MAX_SCRIPT_BYTES,
     Ecosystem,
+    is_link,
     malformed_finding,
     read_text_capped,
     rel,
-    resolve_within_root,
 )
+from stowaway.ecosystems.hooks import expand_npm_run, follow
 
-_HOOKS = ("preinstall", "install", "postinstall", "prepare")
-
-# `node scripts/setup.js` / `node ./x.js` inside a hook command line.
-_NODE_INVOKE_RE = re.compile(r"\bnode\s+(?:--[\w-]+\s+)*([\w@./\\-]+\.[cm]?js)\b")
+# Hooks that run when someone installs the project itself ...
+_PROJECT_HOOKS = (
+    "preinstall", "install", "postinstall", "prepublish",
+    "preprepare", "prepare", "postprepare",
+)  # fmt: skip
+# ... and when a package is installed as a dependency.
+_DEPENDENCY_HOOKS = ("preinstall", "install", "postinstall")
 
 _DEP_SECTIONS = ("dependencies", "devDependencies", "optionalDependencies")
+
+_LOCK_PARSERS = {
+    "package-lock.json": npm_locks.parse_package_lock,
+    "npm-shrinkwrap.json": npm_locks.parse_package_lock,
+    "yarn.lock": npm_locks.parse_yarn_lock,
+    "pnpm-lock.yaml": npm_locks.parse_pnpm_lock,
+    "bun.lock": npm_locks.parse_bun_lock,
+}
+
+_LOCAL_PREFIXES = (
+    "file:", "link:", "workspace:", "portal:", "catalog:", "patch:", "./", "../", "~/", "/",
+)  # fmt: skip
+_GIT_PREFIXES = ("git", "gist:", "bitbucket:", "ssh:")
+_GITHUB_SHORTHAND_RE = re.compile(r"^[\w.-]+/[\w.-]+(#.*)?$")
+_INLINE_JS_RE = re.compile(r"\b(?:node|bun|deno)\b.*\s(?:-e|-p|--eval|--print|eval)\s")
+
+_MAX_INSTALLED = 50_000
+_MAX_NAMED = 8  # names listed in a gap message before "and N more"
+
+
+def classify_spec(spec: str) -> str:
+    """'' for a registry range, else 'alias', 'local', 'git' or 'url'."""
+    spec = spec.strip()
+    if spec.startswith("npm:"):
+        return "alias"
+    if spec.startswith(_LOCAL_PREFIXES):
+        return "local"
+    if spec.startswith(_GIT_PREFIXES) or re.search(r"\.git(#|$)", spec):
+        return "git"
+    if spec.startswith(("http://", "https://")):
+        return "url"
+    if _GITHUB_SHORTHAND_RE.match(spec):
+        return "git"
+    return ""
+
+
+def declared_ref(name: str, spec: str, manifest: str) -> PackageRef | None:
+    """The dependency a package.json entry really refers to."""
+    kind = classify_spec(spec)
+    if kind == "local":
+        return None  # part of this project, not a dependency on anyone
+    alias = ""
+    if kind == "alias":
+        alias = name
+        name, spec = npm_locks.split_locator(spec[4:])
+    direct = kind in ("git", "url")
+    return PackageRef(
+        name=name,
+        normalized=normalize_name(name, "npm"),
+        ecosystem="npm",
+        version=spec,
+        declared_in=manifest,
+        resolved_from=spec if direct else "",
+        source=kind if direct else "",
+        alias=alias,
+    )
 
 
 class NpmEcosystem(Ecosystem):
@@ -32,8 +94,8 @@ class NpmEcosystem(Ecosystem):
     manifest_names = ("package.json",)
 
     def __init__(self) -> None:
-        # (manifest_path, hook_name, command, package) queued for script extraction
-        self._pending_hooks: list[tuple[Path, str, str, PackageRef, int]] = []
+        # (manifest path, parsed manifest, text) queued for hook extraction
+        self._pending: list[tuple[Path, dict, str]] = []
 
     # -- discovery ----------------------------------------------------------
 
@@ -41,11 +103,7 @@ class NpmEcosystem(Ecosystem):
         return [f for f in files if f.name == "package.json"]
 
     def discover_lockfiles(self, root: Path, files: list[Path]) -> list[Path]:
-        return [
-            f
-            for f in files
-            if f.name in ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml")
-        ]
+        return [f for f in files if f.name in _LOCK_PARSERS or f.name == "bun.lockb"]
 
     # -- manifest -----------------------------------------------------------
 
@@ -57,254 +115,165 @@ class NpmEcosystem(Ecosystem):
             data = json.loads(text)
             if not isinstance(data, dict):
                 raise ValueError("top level is not an object")
-        except (json.JSONDecodeError, ValueError, RecursionError) as exc:
+        except (ValueError, RecursionError) as exc:
             ctx.findings.append(malformed_finding(ctx, path, str(exc)))
             return
-
-        manifest_rel = rel(path, ctx)
-        own_name = str(data.get("name", "")) or manifest_rel
-        own_ref = PackageRef(
-            name=own_name,
-            normalized=normalize_name(own_name, "npm"),
-            ecosystem="npm",
-            declared_in=manifest_rel,
-        )
-
+        manifest = rel(path, ctx)
         for section in _DEP_SECTIONS:
             deps = data.get(section)
             if not isinstance(deps, dict):
                 continue
-            for dep_name, dep_range in sorted(deps.items()):
-                ctx.declared.append(
-                    PackageRef(
-                        name=str(dep_name),
-                        normalized=normalize_name(str(dep_name), "npm"),
-                        ecosystem="npm",
-                        version=str(dep_range),
-                        declared_in=manifest_rel,
-                    )
-                )
-
-        scripts = data.get("scripts")
-        if isinstance(scripts, dict):
-            # Best-effort line numbers for hooks inside the manifest text.
-            lines = text.splitlines()
-            for hook in _HOOKS:
-                cmd = scripts.get(hook)
-                if isinstance(cmd, str) and cmd.strip():
-                    line_no = 0
-                    needle = f'"{hook}"'
-                    for i, ln in enumerate(lines, start=1):
-                        if needle in ln:
-                            line_no = i
-                            break
-                    self._pending_hooks.append((path, hook, cmd, own_ref, line_no))
+            for name, spec in sorted(deps.items()):
+                ref = declared_ref(str(name), str(spec), manifest)
+                if ref is not None:
+                    ctx.declared.append(ref)
+        self._pending.append((path, data, text))
 
     # -- lockfiles ----------------------------------------------------------
 
     def parse_lockfile(self, path: Path, ctx: ScanContext) -> None:
-        if path.name in ("package-lock.json", "npm-shrinkwrap.json"):
-            self._parse_package_lock(path, ctx)
-        elif path.name == "yarn.lock":
-            self._parse_yarn_lock(path, ctx)
-        elif path.name == "pnpm-lock.yaml":
-            self._parse_pnpm_lock(path, ctx)
-
-    def _parse_package_lock(self, path: Path, ctx: ScanContext) -> None:
+        lock = rel(path, ctx)
+        if path.name == "bun.lockb":
+            if not (path.parent / "bun.lock").is_file():
+                ctx.gaps.append(f"{lock} is binary; run `bun install --save-text-lockfile` to make it readable")
+            return
         text = read_text_capped(path, ctx)
         if text is None:
             return
         try:
-            data = json.loads(text)
-            if not isinstance(data, dict):
-                raise ValueError("top level is not an object")
-        except (json.JSONDecodeError, ValueError, RecursionError) as exc:
+            entries = list(_LOCK_PARSERS[path.name](text, lock))
+        except (ValueError, RecursionError) as exc:
             ctx.findings.append(malformed_finding(ctx, path, str(exc)))
             return
-        lock_rel = rel(path, ctx)
-        lines = text.splitlines()
-
-        def line_of(name: str) -> int:
-            needle = f"{name}"
-            for i, ln in enumerate(lines, start=1):
-                if needle in ln and '"' in ln:
-                    return i
-            return 0
-
-        packages = data.get("packages")
-        if isinstance(packages, dict):  # lockfileVersion 2/3
-            for pkg_path, meta in sorted(packages.items()):
-                if not pkg_path or not isinstance(meta, dict):
-                    continue  # "" is the root project entry
-                name = meta.get("name") or pkg_path.split("node_modules/")[-1]
-                depth = pkg_path.count("node_modules/")
-                self._add_locked(ctx, name, meta, lock_rel, line_of(name.split("/")[-1]), depth)
-        deps = data.get("dependencies")
-        if isinstance(deps, dict) and not isinstance(packages, dict):  # v1
-            for name, meta in sorted(deps.items()):
-                if isinstance(meta, dict):
-                    self._add_locked(ctx, name, meta, lock_rel, line_of(name), 1)
-
-    def _add_locked(
-        self,
-        ctx: ScanContext,
-        name: str,
-        meta: dict,
-        lock_rel: str,
-        line: int,
-        depth: int,
-    ) -> None:
-        ctx.locked.append(
-            LockedPackage(
-                ref=PackageRef(
-                    name=str(name),
-                    normalized=normalize_name(str(name), "npm"),
-                    ecosystem="npm",
-                    version=str(meta.get("version", "")),
-                    declared_in=lock_rel,
-                    resolved_from=str(meta.get("resolved", "")),
-                ),
-                integrity=str(meta.get("integrity", "")),
-                registry_url=str(meta.get("resolved", "")),
-                lockfile_path=lock_rel,
-                line=line,
-                depth=depth,
-            )
-        )
-
-    _YARN_HEADER_RE = re.compile(r'^"?(@?[^@"\s,]+)@', re.MULTILINE)
-
-    def _parse_yarn_lock(self, path: Path, ctx: ScanContext) -> None:
-        """Minimal line-oriented yarn.lock v1 parser (regex; no YAML dep)."""
-        text = read_text_capped(path, ctx)
-        if text is None:
-            return
-        lock_rel = rel(path, ctx)
-        current: str | None = None
-        version = ""
-        resolved = ""
-        integrity = ""
-        line_no = 0
-
-        def flush() -> None:
-            if current:
-                ctx.locked.append(
-                    LockedPackage(
-                        ref=PackageRef(
-                            name=current,
-                            normalized=normalize_name(current, "npm"),
-                            ecosystem="npm",
-                            version=version,
-                            declared_in=lock_rel,
-                            resolved_from=resolved,
-                        ),
-                        integrity=integrity,
-                        registry_url=resolved,
-                        lockfile_path=lock_rel,
-                        line=line_no,
-                        depth=1,
-                    )
-                )
-
-        for i, ln in enumerate(text.splitlines(), start=1):
-            if ln and not ln.startswith((" ", "\t", "#")):
-                flush()
-                m = self._YARN_HEADER_RE.match(ln.strip())
-                current = m.group(1) if m else None
-                version = resolved = integrity = ""
-                line_no = i
-            elif ln.strip().startswith("version"):
-                version = ln.split(None, 1)[-1].strip().strip('"')
-            elif ln.strip().startswith("resolved"):
-                resolved = ln.split(None, 1)[-1].strip().strip('"')
-            elif ln.strip().startswith("integrity"):
-                integrity = ln.split(None, 1)[-1].strip().strip('"')
-        flush()
-
-    _PNPM_RESOLUTION_RE = re.compile(
-        r"^\s+/(?P<name>@?[^@\s]+)@(?P<version>[^:\s(]+)", re.MULTILINE
-    )
-    _PNPM_TARBALL_RE = re.compile(r"tarball:\s*(?P<url>\S+)")
-
-    def _parse_pnpm_lock(self, path: Path, ctx: ScanContext) -> None:
-        """pnpm-lock.yaml is YAML; with a stdlib-only policy we extract the
-        package@version keys and any explicit tarball URLs with a conservative
-        regex and record a warning that coverage is partial."""
-        text = read_text_capped(path, ctx)
-        if text is None:
-            return
-        lock_rel = rel(path, ctx)
-        ctx.warnings.append(
-            f"{lock_rel}: pnpm-lock.yaml support is partial (names/versions/"
-            "tarball URLs only; integrity checks limited)"
-        )
-        for m in self._PNPM_RESOLUTION_RE.finditer(text):
-            name = m.group("name")
-            line = text[: m.start()].count("\n") + 1
-            ctx.locked.append(
-                LockedPackage(
-                    ref=PackageRef(
-                        name=name,
-                        normalized=normalize_name(name, "npm"),
-                        ecosystem="npm",
-                        version=m.group("version"),
-                        declared_in=lock_rel,
-                    ),
-                    lockfile_path=lock_rel,
-                    line=line,
-                    depth=1,
-                )
-            )
+        ctx.locked.extend(entries)
+        if not entries and path.suffix != ".json" and "resol" in text:
+            ctx.gaps.append(f"{lock} has an unrecognized layout and was not analyzed")
 
     # -- install scripts ----------------------------------------------------
 
     def iter_install_scripts(self, ctx: ScanContext) -> None:
-        for manifest_path, hook, cmd, own_ref, line_no in self._pending_hooks:
-            manifest_rel = rel(manifest_path, ctx)
+        for path, data, text in self._pending:
+            manifest = rel(path, ctx)
+            name = str(data.get("name", "")) or manifest
+            ref = PackageRef(name, normalize_name(name, "npm"), "npm", declared_in=manifest)
+            self._extract_hooks(path, data, text, ref, _PROJECT_HOOKS, ctx, installed=False)
+        self._pending.clear()
+
+    def _extract_hooks(
+        self,
+        path: Path,
+        data: dict,
+        text: str,
+        ref: PackageRef,
+        hooks: Sequence[str],
+        ctx: ScanContext,
+        installed: bool,
+    ) -> None:
+        manifest = rel(path, ctx)
+        scripts = data.get("scripts")
+        scripts = scripts if isinstance(scripts, dict) else {}
+
+        def add(source: str, language: str, origin: str, file_path: str, line: int = 0) -> None:
             ctx.install_scripts.append(
-                InstallScript(
-                    ecosystem="npm",
-                    package=own_ref,
-                    file_path=manifest_rel,
-                    source=cmd,
-                    language="shell",
-                    origin=hook,
-                    line_offset=line_no,
-                )
+                InstallScript("npm", ref, file_path, source, language, origin, line)
             )
-            # Follow `node <file>.js` one level: indirection is the common
-            # way real install-time payloads hide from grep-the-manifest.
-            # SECURITY: the invoked path is attacker-controlled (it comes from
-            # an untrusted package.json), so confine it to the scan root before
-            # touching the filesystem — otherwise `node ../../etc/secret`
-            # would read a file outside the scanned tree into the report.
-            for m in _NODE_INVOKE_RE.finditer(cmd):
-                js_rel_path = m.group(1).replace("\\", "/")
-                candidate = manifest_path.parent / js_rel_path
-                js_path = resolve_within_root(candidate, ctx)
-                if js_path is None:
-                    ctx.warnings.append(
-                        f"{manifest_rel}: install hook references "
-                        f"'{js_rel_path}' outside the project — not followed"
-                    )
-                    continue
-                try:
-                    inside = js_path.is_file()
-                except OSError:
-                    inside = False
-                if not inside:
-                    continue
-                source = read_text_capped(js_path, ctx)
-                if source is None:
-                    continue
-                ctx.install_scripts.append(
-                    InstallScript(
-                        ecosystem="npm",
-                        package=own_ref,
-                        file_path=rel(js_path, ctx),
-                        source=source[:MAX_SCRIPT_BYTES],
-                        language="js",
-                        origin=f"{hook} -> {js_rel_path}",
-                    )
+
+        for hook in hooks:
+            command = scripts.get(hook)
+            if not isinstance(command, str) or not command.strip():
+                continue
+            m = re.search(rf'"{hook}"\s*:', text)
+            line = text.count("\n", 0, m.start()) + 1 if m else 0
+            for part in expand_npm_run(command, scripts):
+                add(part, "shell", hook, manifest, line)
+                if _INLINE_JS_RE.search(part):  # `node -e "..."` is JavaScript too
+                    add(part, "js", hook, manifest, line)
+                ctx.install_scripts.extend(
+                    follow(part, path.parent, ref, hook, manifest, ctx, report_missing=not installed)
                 )
-        self._pending_hooks.clear()
+
+        # npm runs `node-gyp rebuild` by itself when binding.gyp is present,
+        # and gyp files can execute commands through <!(...) expansions.
+        gyp = path.parent / "binding.gyp"
+        if gyp.is_file() and not (scripts.get("preinstall") or scripts.get("install")):
+            source = read_text_capped(gyp, ctx)
+            if source:
+                add(source[:MAX_SCRIPT_BYTES], "shell", "implicit node-gyp rebuild", rel(gyp, ctx))
+
+    # -- node_modules -------------------------------------------------------
+
+    def scan_installed(self, dirs: Sequence[Path], ctx: ScanContext) -> None:
+        for modules in dirs:
+            if modules.name == "node_modules":
+                self._scan_node_modules(modules, ctx)
+
+        analyzed = {ref.normalized for ref in ctx.installed}
+        unseen = sorted(
+            {
+                lp.ref.name
+                for lp in ctx.locked
+                if lp.has_install_script and lp.ref.normalized not in analyzed
+            }
+        )
+        if unseen:
+            more = f" and {len(unseen) - _MAX_NAMED} more" if len(unseen) > _MAX_NAMED else ""
+            ctx.gaps.append(
+                f"install scripts not read for {len(unseen)} locked package(s): "
+                f"{', '.join(unseen[:_MAX_NAMED])}{more}. Run `npm ci --ignore-scripts`, then scan again"
+            )
+
+    def _scan_node_modules(self, modules: Path, ctx: ScanContext) -> None:
+        for folder in _iter_packages(modules):
+            if len(ctx.installed) >= _MAX_INSTALLED:
+                ctx.gaps.append(f"over {_MAX_INSTALLED} installed npm packages; the rest was not read")
+                return
+            manifest = folder / "package.json"
+            text = read_text_capped(manifest, ctx)
+            if text is None:
+                continue
+            try:
+                data = json.loads(text)
+            except (ValueError, RecursionError):
+                data = None
+            if not isinstance(data, dict):
+                ctx.gaps.append(f"{rel(manifest, ctx)} did not parse")
+                continue
+            name = str(data.get("name", "")) or folder.name
+            ref = PackageRef(
+                name=name,
+                normalized=normalize_name(name, "npm"),
+                ecosystem="npm",
+                version=str(data.get("version", "")),
+                declared_in=rel(manifest, ctx),
+            )
+            ctx.installed.append(ref)
+            self._extract_hooks(manifest, data, text, ref, _DEPENDENCY_HOOKS, ctx, installed=True)
+
+
+def _iter_packages(modules: Path) -> Iterator[Path]:
+    """Package folders under node_modules, nested ones included. Links are
+    skipped: pnpm's point into .pnpm, which is visited directly."""
+    stack = [modules]
+    while stack:
+        current = stack.pop()
+        try:
+            entries = sorted(os.scandir(current), key=lambda e: e.name, reverse=True)
+        except OSError:
+            continue
+        for entry in entries:
+            if not entry.is_dir(follow_symlinks=False) or is_link(entry):
+                continue
+            path = Path(entry.path)
+            if entry.name == ".pnpm":
+                stack.extend(
+                    store / "node_modules"
+                    for store in sorted(path.iterdir())
+                    if (store / "node_modules").is_dir()
+                )
+            elif entry.name.startswith("@") and current.name == "node_modules":
+                stack.append(path)
+            elif not entry.name.startswith("."):
+                if (path / "package.json").is_file():
+                    yield path
+                if (path / "node_modules").is_dir():
+                    stack.append(path / "node_modules")

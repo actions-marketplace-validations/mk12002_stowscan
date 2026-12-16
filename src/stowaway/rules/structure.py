@@ -32,7 +32,8 @@ CATALOG = [
 ]
 
 _ANOMALOUS_MAJOR = 90
-_DEPTH_THRESHOLD = 4
+_DEPTH_THRESHOLD = 6
+_CALENDAR_YEARS = range(1990, 2100)  # 2024.1.0 is a date, not an override
 
 
 def _major(version: str) -> int | None:
@@ -51,7 +52,13 @@ def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
 
     for lp in ctx.locked:
         major = _major(lp.ref.version)
-        if major is not None and major >= _ANOMALOUS_MAJOR and lp.ref.normalized not in seen:
+        if (
+            major is not None
+            and major >= _ANOMALOUS_MAJOR
+            and major not in _CALENDAR_YEARS
+            and not lp.ref.source
+            and lp.ref.normalized not in seen
+        ):
             # Suppress for corpus-known packages: famous projects with large
             # legitimate major versions (browsers-adjacent tooling etc).
             if corpus.is_known(lp.ref.name, ctx.ecosystem):

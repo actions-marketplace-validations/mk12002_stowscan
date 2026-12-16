@@ -180,5 +180,5 @@ def test_serialize_baseline_is_valid_json(tmp_path):
     )
     r = _scan(proj)
     data = json.loads(serialize_baseline(r))
-    assert data["version"] == 1
+    assert data["version"] == 2
     assert all("fingerprint" in s and "reason" in s for s in data["suppressions"])

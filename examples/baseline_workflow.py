@@ -4,8 +4,9 @@
 A baseline lets a team acknowledge specific, reviewed findings — each with a
 written reason — so CI stays intentionally green for *accepted* risk without
 lowering the gate for *new* findings. Suppression is keyed on each finding's
-stable `fingerprint` (rule + ecosystem + package + file), so reformatting a
-manifest or rewording a message does not un-suppress it.
+stable `fingerprint` (rule + ecosystem + package + file + reviewed content), so
+moving a line or rewording a message does not un-suppress it, but a change to
+the install script you reviewed does.
 
     python examples/baseline_workflow.py
 

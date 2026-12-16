@@ -7,24 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+### Breaking
+- The PyPI package is named **`stowaway-scan`**; `stowaway` there belongs to an
+  unrelated project. The command and the import are still `stowaway`.
+- `stowaway scan` prints a readable report instead of writing an HTML file. Use
+  `--format html` for the old behavior.
+- **Baselines must be regenerated.** Format 2 also covers the reviewed content, so
+  an accepted install script that later changes is reported again. A version 1 file
+  suppresses nothing and says so.
+- The JSON report has `schema_version: 2`. `project_score` is `null` when nothing
+  could be analyzed, and `coverage` is new.
+- The score caps what P2 and P3 can cost (30 and 10 points), so many small
+  findings no longer look like an attack.
+- A scanned project's `.gitignore` is ignored unless you pass
+  `--respect-gitignore`. An untrusted project could use it to hide files.
+
 ### Added
-- `-v` / `--verbose` flag on `stowaway scan` — logs scan progress to **stderr**
-  (`-v` info, `-vv` debug) via the standard `logging` module. Machine-readable
-  output on stdout stays uncontaminated.
-- [`examples/`](examples/) — runnable Python-API and CLI examples (scan, CI gate,
-  baseline workflow, multi-format emit) against a self-contained inert sample
-  project.
-- `SECURITY.md`, `CODE_OF_CONDUCT.md`, and this `CHANGELOG.md`.
-- Documentation site (MkDocs Material) and GitHub community health files.
+- `stowaway diff`: what a branch or pull request changes, with checks for changed
+  contents under the same version, new install scripts and moved downloads.
+- `stowaway check`: judge package names before installing them.
+- `stowaway update`: download newer malicious-package data. The only command that
+  uses the network.
+- `stowaway explain`: what a rule means and when it is wrong.
+- `stowaway mcp`: a local Model Context Protocol server for coding agents.
+- **R6** known-malicious packages, with 52,000 names included.
+- **R7** files that run code or steer an agent when a project is opened, **R8**
+  dangerous GitHub workflows, **R9** weakened install settings and committed tokens.
+- **R1-ALIAS**, **R2-INDEX**, **R3-B8** (host reconnaissance), **R4-MISMATCH** (a
+  lockfile entry that installs something else) and **R4-SOURCE** (unpinned git and
+  URL sources).
+- Install scripts of packages in `node_modules`, and startup files in virtual
+  environments, are analyzed.
+- Lockfiles: Yarn Berry, pnpm 5 to 9, `bun.lock`, uv, PDM, Pipenv, `pylock.toml`.
+- Terminal and Markdown reports, `stowaway.toml`, `--exclude`, `--ignore-rule`,
+  `--trusted-registry`, `--require-complete`.
+- A GitHub Action, a pre-commit hook and a Dockerfile.
+- `-v` / `--verbose`, the examples, the documentation site, `SECURITY.md` and
+  `CODE_OF_CONDUCT.md`.
+
+### Fixed
+- A project with nothing Stowaway can read scored a clean 100. It now has no score.
+- Transitive dependencies in lockfiles were not checked for typosquats.
+- Install hooks were followed only for simple `node file.js` commands. Chained
+  commands, `npm run`, other runtimes and relative imports are now followed.
+- npm aliases and swapped lockfile entries went unnoticed.
+- A base64 payload split over several string literals was found only by chance.
+- Code inside comments triggered behavior rules.
+- A malformed URL in a lockfile crashed the scan. It is now reported.
+- Some crafted files could make pattern matching very slow.
+- Scanning many declared dependencies was slow: 1,000 took about 3.5 seconds and
+  now take about 0.13.
 
 ### Changed
-- **Internal:** migrated to a `src/` package layout (`src/stowaway/`). No change
-  to the public import path (`import stowaway`) or the `stowaway` CLI.
-- Library modules now emit structured `logging` records; the library never
-  configures handlers itself (that is the CLI's job), so `import stowaway` stays
-  silent unless the caller opts in.
+- The popular-package lists grew from 782 to 28,029 names, built by
+  `tools/build_data.py`.
+- The code moved to a `src/` layout. Imports are unchanged.
 
-## [0.1.0] - 2026-08-07
+## 0.1.0 - 2026-08-07
 
 Initial public release. Offline software supply-chain integrity scanner for
 **npm, PyPI, Go, and Cargo** — catches the attacks that have no CVE.
@@ -55,5 +96,5 @@ Initial public release. Offline software supply-chain integrity scanner for
   and decode-amplification are mitigated.
 - **Zero runtime dependencies** — standard library only, by design.
 
-[Unreleased]: https://github.com/mk12002/Stowaway/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/mk12002/Stowaway/releases/tag/v0.1.0
+[Unreleased]: https://github.com/mk12002/Stowaway/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mk12002/Stowaway/releases/tag/v0.2.0

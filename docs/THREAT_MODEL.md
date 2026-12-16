@@ -7,12 +7,12 @@ no scanner. This document states Stowaway's own security stance.
 
 ## What Stowaway consumes
 
-- Package manifests (`package.json`, `pyproject.toml`, `requirements.txt`,
-  `setup.py`, `go.mod`, `Cargo.toml`).
-- Lockfiles (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`,
-  `go.sum`, `Cargo.lock`).
-- Install-time code bodies: npm lifecycle hooks and the JS files they invoke,
-  `setup.py`, `build.rs`.
+- Package manifests and lockfiles of npm, PyPI, Go and Cargo.
+- Code that runs by itself: npm lifecycle hooks and the files they load, `setup.py`,
+  `build.rs`, `.pth` files, for the project and for installed packages.
+- Repository files that tools obey: editor tasks, agent settings and instructions, MCP
+  configuration, dev containers, GitHub workflows and package-manager settings.
+- With `stowaway diff`, objects from the project's git history.
 
 All of this is treated as **hostile input**.
 
@@ -35,18 +35,20 @@ runs, or otherwise executes any scanned file.
 This is the single most important property. Parsing untrusted code that you
 then execute would make Stowaway itself the vulnerability.
 
-### 2. It never touches the network at scan time
+### 2. It never touches the network during a scan
 
 No scan-time code path opens a socket, resolves a hostname, or makes an HTTP
 request. The popularity corpus ships as static, versioned text files inside the
-package. This is enforced by `tests/test_offline_guarantee.py`, which disables
-`socket.socket` and `socket.create_connection` and asserts that every fixture
-still scans cleanly.
+package, and so does the list of known-malicious names. `tests/test_offline_guarantee.py`
+scans every fixture with sockets disabled. It also checks that `update.py` is the only
+module that imports networking, and that a scan never loads it.
 
-Registry-metadata enrichment (publish dates, maintainer changes, download
-counts) would require network access and is deliberately **out of scope**. If
-an opt-in online mode is ever added, it will be clearly separated and off by
-default.
+`stowaway update` is the one exception, and runs only when you type it. It sends plain
+HTTPS requests to GitHub or Google Cloud Storage, with nothing about you or your
+project. A failed or damaged download leaves the previous data in place.
+
+Registry metadata (publish dates, maintainer changes, download counts) would require
+the network and is **out of scope**.
 
 ### 3. It degrades gracefully on malformed input
 
@@ -64,7 +66,9 @@ file can be silenced by feeding it one. Stowaway:
 - catches **`RecursionError`** at every parse site, so a deeply-nested JSON or
   TOML lockfile becomes a graceful LOW finding instead of crashing the scan
   (a denial-of-service vector);
-- never follows symlinks while walking the tree.
+- never follows symlinks or Windows junctions while walking the tree;
+- reports every limit it hits and every file it could not read as a **gap**, so none of
+  this can pass for a clean result.
 
 ### Confinement to the scan root (no arbitrary file reads)
 
@@ -84,6 +88,28 @@ This defeats two arbitrary-file-read vectors on untrusted input:
 
 Because both the candidate and the root are fully resolved, a scan root that is
 *itself* a symlink (e.g. macOS `/tmp`) still matches correctly.
+
+### The project cannot influence its own verdict
+
+- Its `.gitignore` is ignored unless you pass `--respect-gitignore`.
+- A `stowaway.toml` inside it is never applied unless you pass `--config`.
+- An accepted finding returns when the content it was accepted for changes.
+- Control characters in names are replaced before they reach the terminal, and Markdown
+  reports escape markup, links and @mentions.
+
+### Reading git history safely
+
+`stowaway diff` runs the `git` command, the only program Stowaway ever starts. It uses
+only `rev-parse`, `ls-tree` and `cat-file`, so no checkout, hook, filter or attribute from
+the repository takes part, and the file-system monitor setting is switched off. File
+names that would land outside the temporary folder are skipped.
+
+### Talking to a coding agent
+
+`stowaway mcp` returns names, paths and rule messages, never file contents, so a scanned
+project has little room to address the model. Strings are cleaned, shortened and marked
+as data. The server uses standard input and output only and changes no files. It scans
+any folder the agent names, with the permissions of the person running it.
 
 ### Bounded decoding
 
@@ -114,9 +140,10 @@ Install-time code and lockfiles can contain sensitive-looking paths (a
 fixture's credential-path *mention* is exactly what B3 detects). Stowaway does
 **nothing** with any path it reads except report on it locally. It:
 
-- writes reports only to the `--out` directory you specify;
-- makes no network calls, so nothing is transmitted anywhere;
-- keeps no state between runs and phones nothing home.
+- writes reports only to the `--out` directory, and nothing at all by default;
+- transmits nothing;
+- redacts registry tokens it finds;
+- keeps no state between runs, apart from data you fetched with `stowaway update`.
 
 The evidence snippets in reports are truncated substrings of the scanned files,
 included so findings are traceable. They are local report content.

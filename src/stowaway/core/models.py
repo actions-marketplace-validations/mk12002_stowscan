@@ -9,7 +9,10 @@ by construction.
 from __future__ import annotations
 
 import enum
+import hashlib
+import re
 from dataclasses import dataclass, field
+from urllib.parse import urlparse
 
 
 class Severity(enum.IntEnum):
@@ -62,10 +65,12 @@ class PackageRef:
 
     name: str  # original name, preserved for display
     normalized: str  # comparison form (see corpus.normalize_name)
-    ecosystem: str  # "npm" | "pypi" | "go" | "cargo"
+    ecosystem: str  # "npm" | "pypi" | "go" | "cargo" | "repo"
     version: str = ""  # declared range or locked version ("" if unknown)
     declared_in: str = ""  # manifest path relative to scan root
     resolved_from: str = ""  # registry URL from the lockfile, if any
+    source: str = ""  # "" = a registry; "git" or "url" = fetched directly
+    alias: str = ""  # the name the project uses, when it differs from `name`
 
     def sort_key(self) -> tuple[str, str]:
         return (self.ecosystem, self.normalized)
@@ -90,6 +95,7 @@ class Finding:
     severity: Severity
     message: str
     remediation: str
+    content_hash: str = ""  # digest of what was judged (script text, URL, hash)
 
     def sort_key(self) -> tuple:
         return (
@@ -101,22 +107,45 @@ class Finding:
             self.message,
         )
 
-    def fingerprint(self) -> str:
-        """Stable, location-independent identity for a finding, used for
-        baseline suppression and SARIF partialFingerprints. Deliberately
-        excludes the line number and free-text message so that reformatting a
-        manifest or reword­ing a message does not churn the fingerprint."""
-        import hashlib
-
-        basis = "\x1f".join(
-            (
-                self.rule_id,
-                self.package.ecosystem,
-                self.package.normalized,
-                self.evidence.file_path,
-            )
+    def identity(self) -> str:
+        """Where a finding is: rule + package + file. Survives edits to the
+        flagged content, so code-scanning alerts keep their history."""
+        return _digest(
+            self.rule_id,
+            self.package.ecosystem,
+            self.package.normalized,
+            self.evidence.file_path,
         )
-        return hashlib.sha256(basis.encode("utf-8")).hexdigest()[:16]
+
+    def fingerprint(self) -> str:
+        """Identity plus the content that was judged. Baselines use this: a
+        reviewer accepted one specific script, not whatever replaces it later.
+        Line numbers and message wording are left out so that reformatting a
+        manifest does not churn it."""
+        if not self.content_hash:
+            return self.identity()
+        return _digest(self.identity(), self.content_hash)
+
+
+def _digest(*parts: str) -> str:
+    return hashlib.sha256("\x1f".join(parts).encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def url_host(url: str) -> str:
+    """Lower-case host of a URL from an untrusted file, '' if it has none.
+
+    urlparse raises on some malformed input. Such a URL gets a host no registry
+    has, so it is reported as odd instead of crashing the scan or passing."""
+    try:
+        return (urlparse(re.sub(r"^(registry|sparse|git)\+", "", url)).hostname or "").lower()
+    except ValueError:
+        return "malformed-url"
+
+
+def content_digest(text: str) -> str:
+    """Digest for `Finding.content_hash`. Line endings are normalized so a
+    checkout on Windows matches one on Linux."""
+    return _digest(text.replace("\r\n", "\n"))
 
 
 @dataclass(frozen=True)
@@ -152,6 +181,8 @@ class InstallScript:
     origin: str  # e.g. "postinstall", "setup.py", "build.rs"
     line_offset: int = 0  # 0 for whole files; >0 when source is an
     # embedded snippet starting at that 1-based manifest line
+    trigger: str = "install"  # "install" | "import" | "startup" | "repo-open"
+    full_size: int = 0  # bytes on disk, when `source` was truncated
 
 
 @dataclass(frozen=True)
@@ -164,6 +195,25 @@ class LockedPackage:
     lockfile_path: str = ""  # relative to scan root
     line: int = 0  # best-effort location in the lockfile
     depth: int = 0  # nesting depth for npm lock v2/v3 paths
+    has_install_script: bool = False  # the lockfile says it runs code on install
+
+
+@dataclass(frozen=True)
+class PackageIndex:
+    """A package index a project configures (pip --extra-index-url and kin)."""
+
+    url: str
+    kind: str  # "index" | "extra-index" | "find-links" | "trusted-host"
+    file_path: str
+    line: int = 0
+
+
+@dataclass(frozen=True)
+class RepoFile:
+    """A configuration file that can run code or weaken install policy."""
+
+    path: str  # relative to scan root, POSIX separators
+    text: str
 
 
 @dataclass
@@ -179,11 +229,29 @@ class ScanContext:
     declared: list[PackageRef] = field(default_factory=list)
     locked: list[LockedPackage] = field(default_factory=list)
     install_scripts: list[InstallScript] = field(default_factory=list)
+    installed: list[PackageRef] = field(default_factory=list)  # found on disk
+    indexes: list[PackageIndex] = field(default_factory=list)
+    repo_files: list[RepoFile] = field(default_factory=list)
     manifest_paths: list[str] = field(default_factory=list)
     lockfile_paths: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    gaps: list[str] = field(default_factory=list)  # what could not be analyzed
     findings: list[Finding] = field(default_factory=list)  # parser-level
     # findings (e.g. malformed manifest -> LOW), merged by the engine
+
+
+@dataclass(frozen=True)
+class PackageChange:
+    """A locked package that differs between two states of a project."""
+
+    ecosystem: str
+    name: str
+    before: str  # version(s), or "" if the package was not there
+    after: str  # version(s), or "" if it is gone
+
+    @property
+    def kind(self) -> str:
+        return "added" if not self.before else "removed" if not self.after else "changed"
 
 
 @dataclass
@@ -200,11 +268,23 @@ class Report:
     project_score: int = 100
     score_formula: str = ""
     warnings: list[str] = field(default_factory=list)  # skipped/malformed files
+    gaps: list[str] = field(default_factory=list)  # what the scan could not see
+    stats: dict[str, int] = field(default_factory=dict)
+    changes: list[PackageChange] | None = None  # set by `stowaway diff` only
+
+    @property
+    def coverage(self) -> str:
+        """"complete", "partial", or "none". A score only means something next
+        to this: 100 with coverage "none" is an unread project, not a clean one."""
+        if not self.ecosystems_scanned:
+            return "none"
+        return "partial" if self.gaps else "complete"
 
     def finalize(self) -> None:
         """Sort everything by stable keys. Call before emitting."""
         self.ecosystems_scanned = sorted(set(self.ecosystems_scanned))
-        self.warnings = sorted(self.warnings)
+        self.warnings = sorted(set(self.warnings))
+        self.gaps = sorted(set(self.gaps))
         assessment_priority = {
             a.package.sort_key(): int(a.priority) for a in self.assessments
         }

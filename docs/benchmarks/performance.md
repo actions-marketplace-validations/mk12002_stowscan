@@ -1,53 +1,26 @@
 # Performance
 
-Stowaway is offline, so latency is **purely CPU-bound** — there are no network
-round-trips, and a scan takes the same time in an air-gapped runner as on a
-laptop. The numbers below are **real measurements**, reproducible with the
-harness in
-[`benchmarks/`](https://github.com/mk12002/Stowaway/tree/main/benchmarks).
+A scan uses no network, so its time depends only on the processor and the disk.
 
-## Measured results
-
-Reference environment: **Python 3.11, Windows (AMD64)**, corpus warmed once. Times
-are wall-clock per scan.
+Measured with Python 3.11 on a Windows desktop, after loading the package lists once:
 
 | Workload | Time |
 |---|---|
-| Typical project — one manifest, ~5 declared deps | **~8 ms** |
-| npm fixture — manifest + lockfile + install hook | **~16 ms** |
-| Large **lockfile** — 5,000 locked entries, ~20 declared deps | **~1.2 s** |
-| Large **manifest** — 1,000 declared deps | **~3.5 s** |
+| Small project, one manifest | about 5 ms |
+| npm fixture: manifest, lockfile and install script | about 8 ms |
+| Lockfile with 5,000 packages | about 0.6 s |
+| Manifest with 1,000 declared packages | about 0.13 s |
+| 1,594 installed npm packages, scripts included | about 2.7 s |
 
-Bundled popularity corpus: **782 names across 4 ecosystems**.
+The bundled lists hold 28,029 popular names and 52,209 known-malicious names.
 
-## What drives the cost
-
-Two different things scale, and it's worth knowing which:
-
-- **Lockfile size** is cheap per entry. A 5,000-entry lockfile with a normal
-  manifest scans in about a second — that work is R4/R5 structural checks, which
-  are close to linear in lockfile size.
-- **The number of *declared* dependencies** is the real driver, because R1
-  (typosquatting) computes a nearest-neighbor distance from every declared name
-  against the whole corpus — roughly `O(declared × corpus)`. That is why 1,000
-  *declared* deps (~3.5 s) costs more than 5,000 *locked* entries (~1.2 s).
-
-For essentially every real project this is irrelevant — manifests declare tens of
-direct dependencies, not thousands, so scans finish in tens of milliseconds. The
-scaling note matters only for pathological or generated manifests, and it points
-at the obvious future optimization (indexing the corpus for candidate generation
-instead of a full linear pass).
-
-## Reproducing
+Time grows with the number of packages. Typosquat checks do not compare each name
+with every popular one. They look it up in an index of the popular names with letters
+removed, so a longer list costs little.
 
 ```sh
 python benchmarks/run_performance.py
 ```
 
-The script warms the corpus, times the bundled sample and fixtures, and
-constructs synthetic large-lockfile / large-manifest inputs in a temp directory.
-Numbers vary with hardware and Python version; the **shape** (declared-dep count
-dominates) is stable.
-
-See also **[calibration](../CALIBRATION.md)** — the false-positive axis measured
-on real public projects.
+The script covers the first four rows. Accuracy is measured separately, in
+[calibration](../CALIBRATION.md).

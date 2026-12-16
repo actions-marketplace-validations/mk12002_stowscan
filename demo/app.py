@@ -21,18 +21,29 @@ import gradio as gr
 from stowaway.core.corpus import load_corpus
 from stowaway.core.engine import scan
 from stowaway.emitters import html_emitter, json_emitter, sarif_emitter
+from stowaway.emitters.text_emitter import headline
 
 # Filenames Stowaway knows how to parse (the walker's allow-list).
 KNOWN_NAMES = [
     "package.json",
     "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "bun.lock",
     "requirements.txt",
     "pyproject.toml",
     "setup.py",
+    "poetry.lock",
+    "uv.lock",
+    "Pipfile",
+    "Pipfile.lock",
     "Cargo.toml",
     "Cargo.lock",
     "go.mod",
     "go.sum",
+    ".npmrc",
+    "pnpm-workspace.yaml",
+    ".mcp.json",
 ]
 
 SAMPLE = """{
@@ -67,12 +78,14 @@ def run_scan(filename: str, content: str, prefixes: str):
 
     counts = report.priority_counts()
     summary = (
-        f"### Score: {report.project_score}/100\n"
+        f"### Score: {headline(report)}\n"
         f"**Ecosystems:** {', '.join(report.ecosystems_scanned) or 'none detected'}  \n"
         f"**Priorities:** P0 {counts['P0']} · P1 {counts['P1']} · "
         f"P2 {counts['P2']} · P3 {counts['P3']}  \n"
         f"**Findings:** {len(report.findings)}"
     )
+    if report.gaps:
+        summary += "\n\n**Not covered:** " + "; ".join(report.gaps)
     if report.warnings:
         summary += "\n\n**Warnings:** " + "; ".join(report.warnings)
 
@@ -119,8 +132,8 @@ def _on_scan(uploaded, pasted, filename, prefixes):
 with gr.Blocks(title="Stowaway — supply-chain scanner") as demo:
     gr.Markdown(
         "# 📦 Stowaway\n"
-        "Offline, static supply-chain integrity scanner — typosquats, dependency "
-        "confusion, malicious install-time behavior, and lockfile tampering across "
+        "Offline, static supply-chain integrity scanner — known malware, typosquats, "
+        "dependency confusion, malicious install-time behavior, and lockfile tampering across "
         "**npm, PyPI, Go, and Cargo**. Paste or upload a manifest below. Nothing "
         "you submit is executed or sent anywhere; it is parsed statically in a "
         "temp directory.\n\n"

@@ -32,6 +32,7 @@ def main() -> None:
     # 3. Inspect the Report — a plain, typed dataclass (see core/models.py).
     print(f"target:      {report.target}")
     print(f"ecosystems:  {', '.join(report.ecosystems_scanned) or 'none'}")
+    print(f"coverage:    {report.coverage}   (a score means nothing when this is 'none')")
     print(f"score:       {report.project_score}/100   ({report.score_formula})")
     print(f"priorities:  {report.priority_counts()}")
     print(f"findings:    {len(report.findings)}")

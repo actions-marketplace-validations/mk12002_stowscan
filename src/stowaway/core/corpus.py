@@ -2,10 +2,13 @@
 names, plus the name-normalization and edit-distance machinery used by the
 typosquat rule.
 
-The corpus is names-only, drawn from general knowledge of famous packages.
-No download counts or rankings are attached (we don't fabricate data); the
-only ordering information used is that the first TOP_TIER lines of each file
-are the most famous names, which strengthens typosquat confidence.
+The corpus is names-only, most popular first, built from public download and
+dependent counts by tools/build_data.py. Two cut-offs use that order:
+
+  * every name in the file is "known" and never flagged as a typosquat;
+  * only the first TARGET_TIER names are worth imitating, so only those are
+    compared against. The gap between the two is the offline version of the
+    "popularity gap" that keeps false positives down.
 
 A stale corpus degrades typosquat recall. The corpus files are versioned and
 users may override them with --corpus PATH.
@@ -14,6 +17,7 @@ users may override them with --corpus PATH.
 from __future__ import annotations
 
 import unicodedata
+from dataclasses import dataclass
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
@@ -21,8 +25,10 @@ from pathlib import Path
 ECOSYSTEMS = ("npm", "pypi", "go", "cargo")
 
 # The first N names in each corpus file count as "top tier" for confidence
-# scaling (distance-1 keyboard-adjacent to a top-tier name -> HIGH).
-TOP_TIER = 100
+# scaling (distance-1 keyboard-adjacent to a top-tier name -> HIGH). The first
+# TARGET_TIER are the names a squatter would bother to imitate.
+TOP_TIER = 1000
+TARGET_TIER = 5000
 
 # Ecosystems where '-', '_' and '.' are interchangeable in package names.
 # PyPI (PEP 503) treats them as equivalent; npm/go/cargo do not, so for those
@@ -81,7 +87,7 @@ def normalize_name(name: str, ecosystem: str) -> str:
     separator folding only where the registry itself treats separators as
     equivalent (PyPI).
     """
-    n = unicodedata.normalize("NFKC", name).lower().strip()
+    n = (name if name.isascii() else unicodedata.normalize("NFKC", name)).lower().strip()
     if ecosystem in _SEPARATOR_FOLDING_ECOSYSTEMS:
         n = n.replace("_", "-").replace(".", "-")
     return n
@@ -270,17 +276,21 @@ class Corpus:
         names: dict[str, list[str]],
         version: str,
         internal_prefixes: tuple[str, ...] = (),
+        trusted_registries: tuple[str, ...] = (),
     ) -> None:
         # names[eco] is the ordered raw list; the first TOP_TIER are top tier.
         self._ordered = names
         self.version = version
         self.internal_prefixes = tuple(p.lower() for p in internal_prefixes)
+        self.trusted_registries = tuple(h.lower() for h in trusted_registries)
         self._normalized: dict[str, dict[str, int]] = {}
+        self._owners: dict[str, set[str]] = {}
         for eco, lst in names.items():
             m: dict[str, int] = {}
             for rank, raw in enumerate(lst):
                 m.setdefault(normalize_name(raw, eco), rank)
             self._normalized[eco] = m
+            self._owners[eco] = {o for o in (name_owner(n, eco) for n in m) if o}
 
     # -- membership ---------------------------------------------------------
 
@@ -298,27 +308,42 @@ class Corpus:
     def names(self, ecosystem: str) -> list[str]:
         return list(self._ordered.get(ecosystem, []))
 
+    def owner_is_known(self, name: str, ecosystem: str) -> bool:
+        """True when only the owner of a known package could publish `name`.
+
+        Nobody but Babel can publish under `@babel/`, and nobody but Google can
+        push to `github.com/google/`. A lookalike there is a sibling project."""
+        owner = name_owner(normalize_name(name, ecosystem), ecosystem)
+        return bool(owner) and owner in self._owners.get(ecosystem, set())
+
     # -- nearest-neighbor ---------------------------------------------------
+
+    def _index(self, ecosystem: str) -> _TargetIndex:
+        names = self._ordered.get(ecosystem, [])[:TARGET_TIER]
+        return _build_index(tuple(names), ecosystem)
 
     def nearest(
         self, name: str, ecosystem: str, max_distance: int = 2
     ) -> list[tuple[str, int]]:
-        """Corpus names within `max_distance` edits of `name`, nearest first.
+        """Imitation-worthy names within `max_distance` edits, nearest first:
+        one edit from any target, two edits from a top-tier one.
 
-        Both the query and corpus names are compared in normalized form; the
-        returned names are the corpus originals (for display/remediation).
+        Names are compared in normalized form; the returned names are the
+        corpus originals (for display/remediation).
         """
         query = normalize_name(name, ecosystem)
+        index = self._index(ecosystem)
+        shared: set[str] = set()
+        for variant in _deletions(query, 1):
+            shared |= index.one_edit.get(variant, _NONE)
+        if max_distance >= 2:
+            for variant in _deletions(query, 2):
+                shared |= index.two_edits.get(variant, _NONE)
         out: list[tuple[str, int]] = []
-        for raw in self._ordered.get(ecosystem, []):
-            known = normalize_name(raw, ecosystem)
-            if known == query:
-                continue
-            if abs(len(known) - len(query)) > max_distance:
-                continue
+        for known in shared:
             d = damerau_levenshtein(query, known, cap=max_distance + 1)
-            if d <= max_distance:
-                out.append((raw, d))
+            if 0 < d <= max_distance and (d == 1 or index.raw[known][1] < TOP_TIER):
+                out.append((index.raw[known][0], d))
         out.sort(key=lambda t: (t[1], t[0]))
         return out
 
@@ -330,21 +355,76 @@ class Corpus:
         as (corpus original, kind). Complements `nearest` (edit distance).
         """
         query = normalize_name(name, ecosystem)
+        index = self._index(ecosystem)
+        related = {f"{query}s", query.removesuffix("s")}
+        for affix in COMMON_AFFIXES:
+            for joiner in ("-", "_", ".", ""):
+                related.add(query.removeprefix(affix + joiner))
+                related.add(query.removesuffix(joiner + affix))
+        related |= index.by_tokens.get(_token_key(query), _NONE)
+        related |= index.by_letters.get(_strip_all_delims(query), _NONE)
         out: list[tuple[str, str]] = []
-        for raw in self._ordered.get(ecosystem, []):
-            known = normalize_name(raw, ecosystem)
-            if known == query:
-                continue
-            # Cheap length gate: structural relations keep names comparably
-            # sized (an affix adds at most ~len(longest affix)+1 chars).
-            if abs(len(known) - len(query)) > 12:
-                continue
-            kind = structural_kind(query, known)
-            if kind:
-                out.append((raw, kind))
+        for known in related:
+            if known in index.raw:
+                kind = structural_kind(query, known)
+                if kind:
+                    out.append((index.raw[known][0], kind))
         # Prefer the most famous target, then name, for determinism.
-        out.sort(key=lambda t: (self.rank(t[0], ecosystem) or 10_000, t[0]))
+        out.sort(key=lambda t: (index.raw[normalize_name(t[0], ecosystem)][1], t[0]))
         return out
+
+
+_NONE: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class _TargetIndex:
+    """Lookup tables over the names worth imitating.
+
+    Two names one edit apart become identical after deleting one character
+    from each, so indexing every deletion turns "compare with 5,000 names"
+    into a few dozen dictionary lookups (the SymSpell technique)."""
+
+    raw: dict[str, tuple[str, int]]  # normalized -> (original, rank)
+    one_edit: dict[str, set[str]]
+    two_edits: dict[str, set[str]]  # top tier only
+    by_tokens: dict[str, set[str]]
+    by_letters: dict[str, set[str]]
+
+
+@lru_cache(maxsize=32)
+def _build_index(names: tuple[str, ...], ecosystem: str) -> _TargetIndex:
+    index = _TargetIndex({}, {}, {}, {}, {})
+    for rank, original in enumerate(names):
+        name = normalize_name(original, ecosystem)
+        if name in index.raw:
+            continue
+        index.raw[name] = (original, rank)
+        for variant in _deletions(name, 1):
+            index.one_edit.setdefault(variant, set()).add(name)
+        if rank < TOP_TIER:
+            for variant in _deletions(name, 2):
+                index.two_edits.setdefault(variant, set()).add(name)
+        index.by_tokens.setdefault(_token_key(name), set()).add(name)
+        index.by_letters.setdefault(_strip_all_delims(name), set()).add(name)
+    return index
+
+
+def _deletions(name: str, count: int) -> set[str]:
+    """`name` and every string left after deleting up to `count` characters.
+    Very long names are never close to a popular one; skip their expansion."""
+    if len(name) > 80:
+        return {name}
+    variants = {name}
+    frontier = {name}
+    for _ in range(count):
+        frontier = {v[:i] + v[i + 1 :] for v in frontier for i in range(len(v))}
+        variants |= frontier
+    return variants
+
+
+def _token_key(name: str) -> str:
+    return "\x1f".join(sorted(_tokens(name)))
 
 
 def _parse_corpus_text(text: str) -> tuple[list[str], str]:
@@ -363,6 +443,21 @@ def _parse_corpus_text(text: str) -> tuple[list[str], str]:
     return names, version
 
 
+def name_owner(name: str, ecosystem: str) -> str:
+    """The part of a name that only its owner can publish under, or ""."""
+    if ecosystem == "npm" and name.startswith("@") and "/" in name:
+        return name.split("/", 1)[0]
+    if ecosystem == "go":
+        parts = name.split("/")
+        if parts[0] in _GO_FORGES:
+            return "/".join(parts[:2]) if len(parts) > 2 else ""
+        return parts[0]  # a vanity domain
+    return ""
+
+
+_GO_FORGES = {"github.com", "gitlab.com", "bitbucket.org", "codeberg.org", "gitee.com", "gopkg.in"}
+
+
 @lru_cache(maxsize=1)
 def _load_bundled() -> tuple[dict[str, tuple[str, ...]], str]:
     names: dict[str, tuple[str, ...]] = {}
@@ -378,6 +473,7 @@ def _load_bundled() -> tuple[dict[str, tuple[str, ...]], str]:
 def load_corpus(
     corpus_path: str | None = None,
     internal_prefixes: tuple[str, ...] = (),
+    trusted_registries: tuple[str, ...] = (),
 ) -> Corpus:
     """Load the bundled corpus, or a user-supplied directory of <eco>.txt files.
 
@@ -393,4 +489,4 @@ def load_corpus(
             if f.is_file():
                 lst, version = _parse_corpus_text(f.read_text(encoding="utf-8"))
                 names[eco] = lst
-    return Corpus(names, version, internal_prefixes)
+    return Corpus(names, version, internal_prefixes, trusted_registries)

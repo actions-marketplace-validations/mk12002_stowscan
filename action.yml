@@ -1,0 +1,60 @@
+name: Stowaway supply-chain scan
+description: Find typosquats, known malware, malicious install scripts, tampered lockfiles and files that run by themselves. Offline, no execution.
+branding:
+  icon: package
+  color: green
+
+inputs:
+  path:
+    description: Folder to scan
+    default: "."
+  base:
+    description: >-
+      Commit to compare with. When set, only what changed since then is reported.
+      For pull requests use github.event.pull_request.base.sha.
+    default: ""
+  fail-on:
+    description: Fail the job at or above this priority (P0, P1, P2, P3). Empty never fails.
+    default: "P1"
+  config:
+    description: Path to a stowaway.toml. A pull request can edit a file it contains, so prefer args for a public repository.
+    default: ""
+  args:
+    description: Extra command-line options, one per line (for example --internal-prefix=acme-)
+    default: ""
+  comment:
+    description: Post the report on the pull request and keep it updated. Needs pull-requests write permission.
+    default: "false"
+  github-token:
+    description: Token used only for the comment
+    default: ${{ github.token }}
+
+outputs:
+  exit-code:
+    description: 0 passed, 1 a gate tripped, 2 usage error
+    value: ${{ steps.scan.outputs.exit-code }}
+  sarif-file:
+    description: SARIF report, for github/codeql-action/upload-sarif
+    value: ${{ steps.scan.outputs.sarif-file }}
+  json-file:
+    description: JSON report
+    value: ${{ steps.scan.outputs.json-file }}
+  markdown-file:
+    description: Markdown report
+    value: ${{ steps.scan.outputs.markdown-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/action/run.sh"
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        GH_TOKEN: ${{ inputs.github-token }}

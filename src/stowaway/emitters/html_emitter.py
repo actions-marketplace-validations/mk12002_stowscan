@@ -65,6 +65,11 @@ _LIMITATIONS = (
 
 
 def _headline(report: Report) -> str:
+    if report.coverage == "none":
+        return (
+            "Nothing was analyzed: no supported manifest, lockfile or configuration "
+            "was found. This is not a clean result."
+        )
     if not report.assessments:
         return "No supply-chain findings. A clean scan is evidence, not proof."
     top = min(report.assessments, key=lambda a: (int(a.priority), a.sort_key()))
@@ -104,10 +109,11 @@ def emit(report: Report) -> str:
     )
 
     # Executive band
+    score = "n/a" if report.coverage == "none" else str(report.project_score)
     parts.append("<h2>Executive summary</h2><div class='scorecard'>")
     parts.append(
-        f"<div class='score'><div class='big'>{report.project_score}</div>"
-        "<div class='label'>risk score /100</div></div>"
+        f"<div class='score'><div class='big'>{score}</div>"
+        "<div class='label'>Integrity score /100</div></div>"
     )
     for p in ("P0", "P1", "P2", "P3"):
         parts.append(
@@ -119,6 +125,11 @@ def emit(report: Report) -> str:
     parts.append(
         f"<p class='meta'>Score formula: {e(report.score_formula or 'n/a')}</p>"
     )
+
+    if report.gaps:
+        parts.append("<h2>Not covered by this scan</h2><ul class='warnings'>")
+        parts += [f"<li>{e(gap)}</li>" for gap in report.gaps]
+        parts.append("</ul>")
 
     # Priority table
     parts.append("<h2>Findings by package</h2>")
@@ -217,8 +228,9 @@ def emit(report: Report) -> str:
         "<footer class='method'><h2>Methodology &amp; limitations</h2>"
         "<p>Rules: R1 typosquatting (edit distance vs a bundled popularity "
         "corpus), R2 dependency confusion, R3 install-time behavior analysis "
-        "(B1&ndash;B7, static only), R4 lockfile integrity, R5 structural "
-        "signals. Priorities derive deterministically from severity, "
+        "(B1&ndash;B8, static only), R4 lockfile integrity, R5 structural "
+        "signals, R6 known-malicious packages, R7 files that run when the "
+        "project is opened, R8 workflow mistakes, R9 install policy. Priorities derive deterministically from severity, "
         "confidence and cross-rule corroboration; combination escalations "
         "(e.g. network + environment harvesting in one install script) "
         "resolve first.</p>"

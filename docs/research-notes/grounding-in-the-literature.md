@@ -54,5 +54,5 @@ one.
   never executed.
 
 For the complete source list (SpellBound, TypoSmart, GuardDog/OpenSSF, and the
-supply-chain-security reading list), see the **Sources** section of
-[how it compares](../COMPARISON.md#sources).
+supply-chain-security reading list), see
+[how it compares](../COMPARISON.md#research-behind-it).

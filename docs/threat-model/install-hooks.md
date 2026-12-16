@@ -1,4 +1,4 @@
-# Install-hook behavior (R3 / B1–B7)
+# Install-hook behavior (R3 / B1–B8)
 
 ## The attack
 
@@ -27,7 +27,21 @@ classes, each a rule id:
 | **B5** | Payload drop | writing/decoding an executable; includes **decoded-payload magic-byte** detection (a base64 blob that decodes to an ELF/PE/Mach-O header) |
 | **B6** | Persistence gestures | cron/registry/profile modification |
 | **B7** | **Combination escalation** | two of B1/B2/B3 in the *same* script |
+| **B8** | Host reconnaissance | `whoami`, `os.hostname()` and similar |
 | **R3-CMD** | Custom install commands | `setup.py` `cmdclass` overrides |
+
+## Which code is read
+
+- Lifecycle scripts in your own `package.json`, plus `setup.py` and `build.rs`.
+- The same for every package already in `node_modules`, and `.pth` startup files in
+  virtual environments.
+- The files those commands run, and the files *those* import, up to 60 files.
+
+If a lockfile says a package has an install script that is not on disk, the report
+lists it as not covered. Run `npm ci --ignore-scripts` and scan again to read it.
+
+Two signs count on their own because recent worms ship this way: code processed by an
+obfuscator, and a hook that loads a bundle over 500 KB.
 
 ## Calibration: why single signals are conservative
 
@@ -43,8 +57,9 @@ is reserved for the **combination**:
 
 A few behaviors are dangerous enough on their own to be
 [P0-alone](../architecture/risk-model.md) at HIGH confidence — credential-path
-access (B3), payload drop (B5), persistence (B6) — because there is no common
-benign reason for an *install hook* to do them.
+access (B3), an embedded program (B5) and persistence (B6) — because there is no common
+benign reason for an *install hook* to do them. `chmod +x` alone is only MEDIUM: every
+package that ships a native binary does it.
 
 ## The decoded-payload inspector (B5)
 

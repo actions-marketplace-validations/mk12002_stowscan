@@ -1,6 +1,6 @@
 name: release
 
-# Publishes to PyPI when a version tag is pushed (e.g. `git tag v0.1.0`).
+# Publishes `stowaway-scan` to PyPI when a version tag is pushed (`git tag v0.2.0`).
 # Uses PyPI Trusted Publishing (OIDC) — no API token stored in the repo. This
 # requires a one-time setup on PyPI: add a trusted publisher for this repo,
 # workflow `release.yml`, environment `pypi`. Until then, tagging is harmless
@@ -21,6 +21,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: The tag must match the package version
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/stowaway/__init__.py)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $version"
+            exit 1
+          fi
       - name: Build sdist + wheel
         run: |
           pip install build twine
@@ -44,7 +51,7 @@ jobs:
           name: distributions
           path: dist
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   github-release:
     needs: publish
@@ -58,7 +65,7 @@ jobs:
           name: distributions
           path: dist
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: dist/*
           generate_release_notes: true

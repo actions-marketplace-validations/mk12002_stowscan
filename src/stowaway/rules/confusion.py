@@ -11,15 +11,17 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from urllib.parse import urlparse
+from collections.abc import Iterator
 
 from stowaway.core.corpus import Corpus
 from stowaway.core.models import (
     Confidence,
     Evidence,
     Finding,
+    PackageRef,
     ScanContext,
     Severity,
+    url_host,
 )
 
 CATALOG = [
@@ -37,6 +39,19 @@ CATALOG = [
             "prefix, and legitimate private mirrors exist. Explicit prefixes "
             "are the reliable signal; heuristic matches are LOW confidence "
             "by design."
+        ),
+    },
+    {
+        "id": "R2-INDEX",
+        "name": "Extra package index",
+        "description": (
+            "pip is configured with an additional index, a find-links page or an "
+            "unsafe uv index strategy. pip takes the highest version from any "
+            "index, so a public package can outrank an internal one."
+        ),
+        "fp_note": (
+            "PyTorch and others document this setup. uv's explicit indexes and "
+            "Poetry's explicit sources avoid the problem and are not reported."
         ),
     },
 ]
@@ -61,7 +76,7 @@ def _is_public_registry(url: str) -> bool | None:
     """True/False for a parseable URL, None when unknown/absent."""
     if not url:
         return None
-    host = urlparse(url).hostname or ""
+    host = url_host(url)
     if not host:
         return None
     return host.lower() in _PUBLIC_REGISTRY_HOSTS
@@ -71,10 +86,19 @@ def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
     findings: list[Finding] = []
     locked_by_name = {lp.ref.normalized: lp for lp in ctx.locked}
 
-    for dep in ctx.declared:
+    declared = {dep.normalized for dep in ctx.declared}
+    transitive = [lp.ref for lp in ctx.locked if lp.ref.normalized not in declared]
+    checked: set[str] = set()
+    for dep in [*ctx.declared, *transitive]:
+        if dep.source or dep.normalized in checked:
+            continue  # fetched from a fixed address: no registry to confuse
+        checked.add(dep.normalized)
         lower = dep.name.lower()
         locked = locked_by_name.get(dep.normalized)
-        resolves_public = _is_public_registry(locked.registry_url) if locked else None
+        url = locked.registry_url if locked else ""
+        resolves_public = _is_public_registry(url)
+        if url_host(url) in corpus.trusted_registries:
+            resolves_public = False
 
         matched_prefix = next(
             (p for p in corpus.internal_prefixes if lower.startswith(p)), None
@@ -111,7 +135,13 @@ def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
                     ),
                 )
             )
-        elif _INTERNAL_HINT_RE.search(lower) and not corpus.is_known(dep.name, ctx.ecosystem):
+        elif (
+            dep.normalized in declared
+            and resolves_public is None
+            and _INTERNAL_HINT_RE.search(lower)
+            and not corpus.is_known(dep.name, dep.ecosystem)
+            and not corpus.owner_is_known(dep.name, dep.ecosystem)
+        ):
             findings.append(
                 Finding(
                     rule_id="R2",
@@ -138,13 +168,15 @@ def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
                 )
             )
 
+    findings.extend(_index_findings(ctx, corpus))
+
     # Mixed-registry lockfile: one scope/namespace resolving from more than
     # one registry host.
     by_scope: dict[str, set[str]] = defaultdict(set)
     scope_examples: dict[str, list] = defaultdict(list)
     for lp in ctx.locked:
-        host = urlparse(lp.registry_url).hostname if lp.registry_url else None
-        if not host:
+        host = url_host(lp.registry_url)
+        if not host or lp.ref.source:
             continue
         name = lp.ref.name
         scope = name.split("/")[0] if name.startswith("@") else ""
@@ -180,3 +212,51 @@ def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
                 )
             )
     return findings
+
+
+def _index_findings(ctx: ScanContext, corpus: Corpus) -> Iterator[Finding]:
+    for index in ctx.indexes:
+        ref = PackageRef(
+            name=f"<index:{index.url}>",
+            normalized=f"<index:{index.url.lower()}>",
+            ecosystem="pypi",
+            declared_in=index.file_path,
+        )
+        host = url_host(index.url)
+        plain_http = index.url.startswith("http://") and host not in ("localhost", "127.0.0.1")
+        if plain_http or index.kind == "trusted-host":
+            severity = Severity.HIGH if plain_http else Severity.MEDIUM
+            message = (
+                f"packages are fetched from '{index.url}' over an unencrypted connection"
+                if plain_http
+                else f"TLS certificates are not verified for '{index.url}'"
+            )
+            fix = "Serve the index over https with a valid certificate."
+        elif index.kind == "unsafe-strategy":
+            severity = Severity.MEDIUM
+            message = f"uv index-strategy '{index.url}' lets any index supply any package"
+            fix = "Use the default first-index strategy and pin packages to an explicit index."
+        elif index.kind in ("extra-index", "find-links") and not index.url.startswith((".", "/")):
+            if host in _PUBLIC_REGISTRY_HOSTS and not corpus.internal_prefixes:
+                continue
+            severity = Severity.MEDIUM
+            message = (
+                f"'{index.url}' is searched as well as the main index; whoever publishes the "
+                "higher version number wins, whichever index it is on"
+            )
+            fix = (
+                "Use one index that proxies PyPI, or pin each package to its index "
+                "(uv `explicit = true`, Poetry `priority = \"explicit\"`) and require hashes."
+            )
+        else:
+            continue
+        yield Finding(
+            rule_id="R2-INDEX",
+            package=ref,
+            evidence=Evidence(index.file_path, index.line, f"{index.kind}: {index.url}"[:200]),
+            confidence=Confidence.HIGH,
+            severity=severity,
+            message=message,
+            remediation=fix,
+            content_hash=index.url,
+        )

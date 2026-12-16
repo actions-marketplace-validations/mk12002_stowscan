@@ -66,7 +66,7 @@ def test_html_deterministic_across_runs():
 
 def test_html_score_and_formula_present():
     html = html_emitter.emit(_report())
-    assert "risk score" in html.lower()
+    assert "integrity score" in html.lower()
     assert "formula" in html.lower()
 
 

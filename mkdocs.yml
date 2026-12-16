@@ -1,8 +1,7 @@
 site_name: Stowaway
 site_description: >-
-  Offline software supply-chain integrity scanner — typosquats, dependency
-  confusion, malicious install-time behavior, and lockfile tampering across
-  npm, PyPI, Go, and Cargo.
+  Offline supply-chain scanner for npm, PyPI, Go and Cargo: known malware,
+  typosquats, malicious install scripts, tampered lockfiles and auto-run files.
 site_author: Stowaway contributors
 repo_url: https://github.com/mk12002/Stowaway
 repo_name: mk12002/Stowaway
@@ -73,7 +72,12 @@ plugins:
 
 nav:
   - Home: index.md
-  - Vision & scope: VISION.md
+  - Guides:
+      - Continuous integration: guide/ci.md
+      - Checking changes and names: guide/diff-and-check.md
+      - Coding agents: guide/agents.md
+      - Configuration: guide/configuration.md
+  - Rule reference: rules.md
   - Architecture:
       - Overview: architecture/overview.md
       - Engine & walker: architecture/engine-and-walker.md
@@ -85,13 +89,15 @@ nav:
       - Dependency confusion (R2): threat-model/dependency-confusion.md
       - Install-hook behavior (R3): threat-model/install-hooks.md
       - Lockfile & structure (R4/R5): threat-model/lockfile-tampering.md
+      - Files that act on their own (R7/R8/R9): threat-model/repository-files.md
       - Stowaway's own security: THREAT_MODEL.md
   - Benchmarks:
       - Performance: benchmarks/performance.md
-      - Calibration (real-world FPs): CALIBRATION.md
+      - Calibration (false alarms): CALIBRATION.md
   - Methodology: methodology/detection-and-calibration.md
   - Research notes: research-notes/grounding-in-the-literature.md
   - How it compares: COMPARISON.md
+  - Vision & scope: VISION.md
   - Contributing: CONTRIBUTING.md
   - Releasing: RELEASING.md
 

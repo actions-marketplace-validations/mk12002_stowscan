@@ -1,0 +1,8 @@
+- id: stowaway
+  name: stowaway supply-chain scan
+  description: Scan dependencies, lockfiles, install hooks and auto-run files. Offline.
+  entry: stowaway scan
+  args: [--fail-on, P1, --no-installed]
+  language: python
+  pass_filenames: false
+  always_run: true

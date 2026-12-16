@@ -24,12 +24,12 @@ body:
     id: rule
     attributes:
       label: Rule id
-      description: "e.g. R1, R3-B2, R4 — see `stowaway rules list`. (Leave blank for a false negative if unsure which rule should have fired.)"
+      description: "e.g. R1, R3-B2, R4-HASH. `stowaway explain R1` says when a rule is known to be wrong. (Leave blank for a false negative if unsure which rule should have fired.)"
   - type: input
     id: ecosystem
     attributes:
       label: Ecosystem
-      description: "npm / pypi / go / cargo"
+      description: "npm / pypi / go / cargo / repo"
     validations:
       required: true
   - type: textarea

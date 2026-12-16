@@ -1,13 +1,12 @@
 # Benchmarks
 
-Reproducible harnesses for the two axes a scanner is measured on. Both are
-offline and standard-library only (they import `stowaway`); neither fabricates
-numbers — they print whatever the current build actually produces.
+Offline, standard-library scripts that print what the current build does.
 
 | Script | Axis | What it does |
 |---|---|---|
 | [`run_performance.py`](run_performance.py) | **Speed** | Times representative workloads (bundled sample/fixtures + synthetic large manifests). |
-| [`run_calibration.py`](run_calibration.py) | **False positives** | Scans real, clean projects and reports findings; a clean project should score 100/100. |
+| [`run_accuracy.py`](run_accuracy.py) | **False alarms on names** | Runs the typosquat matcher on 12,000 popular names it has never seen (`data/`), and on mutated names. |
+| [`run_calibration.py`](run_calibration.py) | **False alarms on projects** | Scans real projects you point it at and lists findings. |
 
 ## Performance
 
@@ -18,9 +17,7 @@ python benchmarks/run_performance.py
 Prints a table for a typical project, the npm fixture, a large lockfile, and a
 large manifest, plus the corpus size and the environment. Interpretation and the
 reference numbers are in
-[docs/benchmarks/performance.md](../docs/benchmarks/performance.md). The headline:
-cost is driven by the number of **declared** dependencies (R1's nearest-neighbor
-pass), not lockfile size.
+[docs/benchmarks/performance.md](../docs/benchmarks/performance.md).
 
 ## Calibration (false positives)
 
@@ -34,10 +31,8 @@ python benchmarks/run_calibration.py --root ./calibration-corpus
 This measures the **false-positive axis only** — it does not prove detection.
 True positives are proven by the inert fixture suite
 ([`tests/test_ecosystems.py`](../tests/test_ecosystems.py)), which asserts exact
-rule firings on benign mimics of each attack class. The published calibration
-result (0 false positives across 153 real dependencies in Flask, Express,
-ripgrep, and kubectl) and the exact reproduction steps are in
-[docs/CALIBRATION.md](../docs/CALIBRATION.md).
+rule firings on benign mimics of each attack class. The published results and their
+limits are in [docs/CALIBRATION.md](../docs/CALIBRATION.md).
 
 > **Why not vendor the real projects here?** Checking third-party project trees
 > into this repo would bloat it and entangle their licenses. The harness scans

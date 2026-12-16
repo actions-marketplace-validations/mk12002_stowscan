@@ -14,15 +14,18 @@ license: apache-2.0
 
 An offline, static supply-chain integrity scanner. Paste or upload a
 manifest/lockfile (`package.json`, `requirements.txt`, `pyproject.toml`,
-`Cargo.toml`, `go.mod`, …) and Stowaway reports typosquats, dependency
-confusion, malicious install-time behavior, and lockfile tampering — with a
-score, a findings table, and downloadable JSON / HTML / SARIF reports.
+`Cargo.toml`, `go.mod`, …) and Stowaway reports known malware, typosquats,
+dependency confusion, malicious install-time behavior, and lockfile tampering,
+with a score, a findings table, and downloadable JSON / HTML / SARIF reports.
+
+A single file shows only part of what Stowaway does. Installed packages,
+auto-run files and lockfile diffs need the command-line tool.
 
 Nothing you submit is executed or sent anywhere: the content is written to a
 temporary directory and parsed **statically**, offline.
 
 - **Source & docs:** <https://github.com/mk12002/Stowaway>
-- **Docs site:** <https://mk12002.github.io/Stowaway/>
+- **Docs:** <https://github.com/mk12002/Stowaway/tree/main/docs>
 
 ## Deploying this Space
 

@@ -1,7 +1,7 @@
 # Parsers (the ecosystems)
 
-The four parsers sit at the **top of the hourglass**. Each turns one ecosystem's
-messy formats into the same three clean objects, so the rules below never see a
+The parsers sit at the **top of the hourglass**. Each turns one ecosystem's
+messy formats into the same few clean objects, so the rules below never see a
 raw file. Every parser subclasses the `Ecosystem` ABC in `ecosystems/base.py`.
 
 ## What a parser produces
@@ -12,8 +12,10 @@ Onto a `ScanContext`, a parser emits:
   name, version range, `declared_in` path).
 - **`LockedPackage`** — a dependency as *pinned* in a lockfile (integrity hash,
   registry URL, depth, line).
-- **`InstallScript`** — code that runs at install time (the text, its language,
-  and its origin).
+- **`InstallScript`** — code that runs without being asked (the text, its language,
+  its origin, and whether it runs at install, at import or when the project opens).
+- **`RepoFile`** and **`PackageIndex`** — files that configure tools, and the package
+  indexes pip is told to use.
 
 ## The install-time execution vector, per ecosystem
 
@@ -22,10 +24,19 @@ an **honest scope statement per ecosystem** is part of the design.
 
 | Ecosystem | Manifests | Install-time vector | Notes |
 |---|---|---|---|
-| **npm** | `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, (partial) `pnpm-lock.yaml` | `preinstall` / `install` / `postinstall` lifecycle scripts — **and** the JS files they invoke (`node scripts/x.js`) | The parser follows `node <file>` indirection, resolving the target with `resolve_within_root` and skipping anything outside the tree. |
-| **PyPI** | `requirements.txt`, `pyproject.toml` (PEP 621 **and** Poetry), `setup.py`, `poetry.lock` | `setup.py` executes at install; `cmdclass` overrides run custom install commands (R3-CMD) | `setup.py` is parsed **statically** — never executed. |
+| **npm** | `package.json`, package-lock v1–v3, `npm-shrinkwrap.json`, Yarn classic and Berry, pnpm lock v5–v9, `bun.lock` | Lifecycle scripts, `binding.gyp`, **and** the files they run | Read for the project and for packages in `node_modules`. The binary `bun.lockb` is reported as a gap. |
+| **PyPI** | `requirements*.txt`, `pyproject.toml` (PEP 621, Poetry, uv), `setup.py`, `setup.cfg`, `Pipfile`; Poetry, uv, PDM, Pipenv and `pylock.toml` locks | `setup.py` runs at install; `.pth` files run at every Python start | `setup.py` is parsed **statically**, never executed. |
 | **Cargo** | `Cargo.toml`, `Cargo.lock` | `build.rs` build scripts (auto-detected, or the explicit `build = "…"` key) | Path/local dependencies are skipped (not registry packages). |
 | **Go** | `go.mod`, `go.sum` | **None.** Go modules have no install-time execution hook. | The parser says so explicitly rather than over-applying R3 — an honest scope statement beats a noisy rule. |
+| **repo** | `.vscode/`, `.claude/`, `.cursor/`, `.gemini/`, `.mcp.json`, dev containers, workflows, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`, `pip.conf` | Editor tasks, agent hooks, git hooks | Not a package ecosystem. Feeds R7, R8 and R9. |
+
+## Following a hook
+
+A hook seldom contains its payload; it says `node setup.mjs`. `hooks.follow()` turns a
+command into the files it would run, then follows relative imports between them. It
+understands chained commands, `npm run`, and the usual runtimes. Limits: 60 files, four
+levels, and never outside the scanned folder. What it cannot find or finish becomes a
+gap.
 
 ## Defensive parsing (non-negotiable)
 

@@ -28,7 +28,7 @@ def test_yarn_lock_registry_anomaly(tmp_path):
     assert "R4-HASH" in fired  # sha1 downgrade
 
 
-def test_pnpm_lock_parsed_with_warning(tmp_path):
+def test_pnpm_lock_is_fully_parsed(tmp_path):
     (tmp_path / "package.json").write_text('{"name":"p"}', encoding="utf-8")
     (tmp_path / "pnpm-lock.yaml").write_text(
         "lockfileVersion: '6.0'\n"
@@ -38,7 +38,7 @@ def test_pnpm_lock_parsed_with_warning(tmp_path):
         encoding="utf-8",
     )
     r = _scan(tmp_path)
-    assert any("pnpm-lock.yaml support is partial" in w for w in r.warnings)
+    assert r.warnings == [] and r.stats["locked"] == 1
 
 
 def test_package_lock_v1_dependencies(tmp_path):

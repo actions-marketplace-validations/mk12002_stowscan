@@ -1,6 +1,6 @@
 # Emitters
 
-The three emitters sit at the far bottom of the hourglass. Each is a **pure
+The five emitters sit at the far bottom of the hourglass. Each is a **pure
 function** `emit(report) -> str` over a finished, already-sorted `Report`. Because
 `Report.finalize()` applies every stable sort once, **determinism is inherited by
 construction** — no emitter has to sort anything, and the same scan produces
@@ -12,12 +12,25 @@ byte-identical output apart from the single `generated_at` timestamp.
 carries:
 
 - `rule_id`, `severity`, `confidence`, `message`, `remediation`
-- `package` (name, normalized, ecosystem, version, `declared_in`)
+- `package` (name, normalized, ecosystem, version, `alias`, `declared_in`)
 - `evidence` (`file_path`, `line`, inert `snippet`)
 - a stable **`fingerprint`** (see below)
 
-Plus the per-package `assessments`, the `project_score`, the `score_formula`
-string, `ecosystems_scanned`, and any `warnings`.
+Plus `schema_version` (2), the per-package `assessments`, the `project_score`, the
+`score_formula` string, `coverage` (a `status` of `complete`, `partial` or `none`, and
+the list of `gaps`), counts in `summary`, `ecosystems_scanned` and any `warnings`.
+`project_score` is `null` when coverage is `none`. A `stowaway diff` report adds
+`changes`.
+
+## Text and Markdown
+
+`text_emitter.emit(report, color, verbose)` is the terminal default: worst package
+first, with the evidence and one fix each. `markdown_emitter.emit(report)` is sized
+for a pull request comment.
+
+Names and snippets come from untrusted files. The text emitter replaces control
+characters, so a package name cannot move the cursor or recolor the screen. The
+Markdown emitter also escapes markup, links and @mentions.
 
 ## HTML — the human report
 
@@ -43,22 +56,22 @@ report you hand to someone must not phone home.
 
 ## Fingerprints tie it together
 
-Every finding has a stable, location-independent identity:
+Every finding has two digests:
 
 ```
-fingerprint = sha256(rule_id · ecosystem · normalized_name · file_path)[:16]
+identity    = digest(rule_id · ecosystem · normalized_name · file_path)
+fingerprint = digest(identity · content that was reviewed)
 ```
 
-It deliberately **excludes the line number and the free-text message**, so
-reformatting a manifest or rewording a message does not churn the fingerprint.
-The same value powers two features:
+Both **exclude the line number and the message**, so moving a line or rewording a
+message changes neither. They differ in what a content change does:
 
 - **Baseline suppression (VEX-lite)** — `core/baseline.py` matches accepted
-  findings by fingerprint, so a reviewed finding stays suppressed even if the
-  file is reformatted. A missing or malformed baseline **fails open** — it can
-  never hide a *new* finding.
-- **SARIF `partialFingerprints`** — GitHub uses it to recognize the same finding
-  across scans.
+  findings by `fingerprint`. If the reviewed script or lockfile entry changes, the
+  finding returns. A missing, malformed or version 1 baseline suppresses nothing and
+  says so.
+- **SARIF `partialFingerprints`** — uses `identity`, so GitHub keeps one alert open
+  for a finding while its content changes.
 
 ---
 

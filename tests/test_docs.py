@@ -1,0 +1,64 @@
+"""The documentation must match the code."""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+import stowaway
+from stowaway.cli import _build_parser
+from stowaway.core.config import Config, load_config
+
+ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.skipif(not (ROOT / "docs").is_dir(), reason="docs are not part of this copy")
+
+
+def _read(name: str) -> str:
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def test_rule_reference_is_current(monkeypatch):
+    monkeypatch.setattr(sys, "path", [str(ROOT / "tools"), *sys.path])
+    import build_rules_doc
+
+    assert _read("docs/rules.md") == build_rules_doc.render(), "run: python tools/build_rules_doc.py"
+
+
+def test_every_option_in_the_docs_exists():
+    parser = _build_parser()
+    commands = next(a for a in parser._actions if hasattr(a, "choices") and a.choices).choices
+    real = {o for p in [parser, *commands.values()] for a in p._actions for o in a.option_strings}
+    for page in ("README.md", *(f"docs/guide/{p.name}" for p in (ROOT / "docs/guide").glob("*.md"))):
+        text = "\n".join(
+            line for line in _read(page).splitlines() if not re.match(r"(npm|docker|git|pip|claude) ", line)
+        )
+        used = set(re.findall(r"(?<![\w-])--[a-z][a-z-]+", text)) - {"--network", "--ignore-scripts"}
+        assert used <= real, f"{page}: {used - real}"
+
+
+def test_every_option_is_documented():
+    parser = _build_parser()
+    commands = next(a for a in parser._actions if hasattr(a, "choices") and a.choices).choices
+    readme = _read("README.md")
+    for command in ("scan", "diff"):
+        for action in commands[command]._actions:
+            for option in action.option_strings:
+                if option.startswith("--") and option not in ("--help", "--verbose"):
+                    assert option in readme, option
+
+
+def test_example_config_is_valid_and_settings_are_documented():
+    assert load_config(ROOT / "examples" / "stowaway.toml").fail_on == "P1"
+    guide = _read("docs/guide/configuration.md")
+    for name in Config.__dataclass_fields__:
+        assert f"`{name.replace('_', '-')}`" in guide
+
+
+def test_versions_agree():
+    version = stowaway.__version__
+    assert f"version: {version}\n" in _read("CITATION.cff")
+    assert f"## [{version}]" in _read("CHANGELOG.md")
+    assert f"Stowaway@v{version}" in _read("README.md")

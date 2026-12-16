@@ -1,48 +1,44 @@
-# Releasing Stowaway
+# Releasing
 
-This is the end-to-end release flow: cut a version, publish to PyPI, and archive
-the release with a citable DOI. Most of it is automated by workflows in
-`.github/workflows/`; the parts that need your accounts are called out.
+## Once
 
-## One-time setup (do these once)
+1. **PyPI.** Add a *pending trusted publisher* at
+   <https://pypi.org/manage/account/publishing/>: project `stowaway-scan`, owner
+   `mk12002`, repository `Stowaway`, workflow `release.yml`, environment `pypi`. No
+   token is stored in the repository.
+2. **GitHub Pages.** Settings → Pages → Source = **GitHub Actions**. Until then the
+   `docs` workflow builds the site but cannot publish it.
+3. **Zenodo**, if you want a DOI. Sign in at <https://zenodo.org> with GitHub and
+   switch the repository on.
 
-1. **PyPI Trusted Publishing.** On PyPI, add a *trusted publisher* for this repo:
-   workflow `release.yml`, environment `pypi`. No API token is stored in the repo
-   — publishing uses OIDC. (Until this is done, tagging still builds and checks
-   the distributions; only the upload step fails.)
-2. **Zenodo ↔ GitHub.** Sign in to <https://zenodo.org> with GitHub, open
-   *Account → GitHub*, and flip the switch **on** for the `Stowaway` repo. Zenodo
-   will archive future releases and mint a DOI for each, plus a *concept DOI* that
-   always points at the latest version. `.zenodo.json` in the repo root supplies
-   the metadata.
-3. **GitHub Pages.** Settings → Pages → Source = **GitHub Actions**, so the
-   `docs.yml` workflow can deploy the docs site.
+## Each release
 
-## Cutting a release
-
-1. Update `CHANGELOG.md`: move items from `[Unreleased]` into a new dated version
-   section. Bump `version` in `pyproject.toml`, `src/stowaway/__init__.py`, and
-   `CITATION.cff` (keep them identical).
-2. Commit, then tag and push:
+1. Refresh the data, then run the checks:
    ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
+   python tools/build_data.py corpus
+   python tools/build_data.py malware
+   python benchmarks/run_accuracy.py
+   pytest && ruff check . && mypy
    ```
-3. The **`release.yml`** workflow fires on the `v*` tag: it builds the sdist +
-   wheel, runs `twine check`, publishes to PyPI via Trusted Publishing, and
-   creates a GitHub Release with the built artifacts attached.
-4. Because the repo is enabled on Zenodo, that GitHub Release is archived and a
-   **DOI is minted automatically**.
+   If the numbers changed, update the [calibration page](CALIBRATION.md) and the README.
+2. Set the version in `src/stowaway/__init__.py` (the package reads it from there) and
+   in `CITATION.cff`. Update the `Stowaway@v…` and `rev:` examples in the README and
+   `docs/guide/ci.md`.
+3. Date the version in `CHANGELOG.md`.
+4. Commit, then tag:
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
 
-## After the first DOI
+The `release` workflow checks that the tag matches the version, builds and checks the
+package, publishes it to PyPI and creates the GitHub release.
 
-Add the badge to `README.md` (there is a placeholder in the *Citing Stowaway*
-section) and update `CITATION.cff` with a `doi:` field and `identifiers:` entry.
-Use the **concept DOI** (the one that resolves to the latest version) for the
-README badge, and the **version DOI** when citing a specific release.
+## After the first PyPI release
 
-## Versioning
+Make `pip install stowaway-scan` the main install line in `README.md` and
+`docs/index.md`, and use it in `demo/requirements.txt`. The GitHub Action can be listed
+in the Marketplace from the release page.
 
-Stowaway follows [Semantic Versioning](https://semver.org). Pre-1.0, the public
-surface (the `stowaway` CLI flags and the `import stowaway` API) may still change;
-such changes are called out in `CHANGELOG.md`.
+Before 1.0, options and the Python API may change. `CHANGELOG.md` lists every breaking
+change.

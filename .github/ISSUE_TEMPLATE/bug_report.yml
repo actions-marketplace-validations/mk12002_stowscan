@@ -39,7 +39,7 @@ body:
     id: version
     attributes:
       label: Stowaway version
-      description: "`stowaway version`"
+      description: "`stowaway version`, and how you installed it"
     validations:
       required: true
   - type: input

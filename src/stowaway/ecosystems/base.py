@@ -8,7 +8,10 @@ a malformed manifest is itself worth a LOW finding, never a crash.
 from __future__ import annotations
 
 import logging
+import os
+import re
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from pathlib import Path
 
 from stowaway.core.models import (
@@ -58,6 +61,7 @@ def read_text_capped(path: Path, ctx: ScanContext) -> str | None:
             f"skipped {rel(path, ctx)}: path resolves outside the scan root "
             "(symlink or traversal) — refusing to read"
         )
+        ctx.gaps.append(f"{rel(path, ctx)} points outside the project and was not read")
         # A path escaping the root is a potential attack signal, not routine —
         # surface it at WARNING so `-v` and log aggregators catch it live.
         logger.warning("refused read outside scan root: %s", rel(path, ctx))
@@ -69,11 +73,13 @@ def read_text_capped(path: Path, ctx: ScanContext) -> str | None:
                 f"skipped {rel(path, ctx)}: {size} bytes exceeds the "
                 f"{MAX_FILE_BYTES}-byte cap"
             )
+            ctx.gaps.append(f"{rel(path, ctx)} is too large and was not read")
             logger.debug("skipped oversized file %s (%d bytes)", rel(path, ctx), size)
             return None
         data = safe.read_bytes()
     except OSError as exc:
         ctx.warnings.append(f"skipped {rel(path, ctx)}: unreadable ({exc.__class__.__name__})")
+        ctx.gaps.append(f"{rel(path, ctx)} could not be read")
         logger.debug("unreadable file %s: %s", rel(path, ctx), exc.__class__.__name__)
         return None
     # utf-8-sig strips a leading BOM if present (common from Windows editors)
@@ -94,6 +100,7 @@ def malformed_finding(ctx: ScanContext, path: Path, detail: str) -> Finding:
     """A malformed manifest/lockfile is a LOW finding, not a crash: tampering
     sometimes looks like corruption, and silent skips hide it."""
     file_path = rel(path, ctx)
+    ctx.gaps.append(f"{file_path} did not fully parse")
     pkg = PackageRef(
         name=f"<manifest:{path.name}>",
         normalized=f"<manifest:{path.name}>",
@@ -137,17 +144,42 @@ class Ecosystem(ABC):
     def iter_install_scripts(self, ctx: ScanContext) -> None:
         """Populate ctx.install_scripts from what parse_manifest queued."""
 
-    def scan(self, root: Path, files: list[Path]) -> ScanContext:
+    def scan(
+        self, root: Path, files: list[Path], installed_dirs: Sequence[Path] = ()
+    ) -> ScanContext:
         ctx = ScanContext(ecosystem=self.name, root=str(root))
-        manifests = self.discover(root, files)
-        for m in sorted(manifests):
+        for m in sorted(self.discover(root, files)):
             ctx.manifest_paths.append(rel(m, ctx))
             self.parse_manifest(m, ctx)
         for lf in sorted(self.discover_lockfiles(root, files)):
             ctx.lockfile_paths.append(rel(lf, ctx))
             self.parse_lockfile(lf, ctx)
         self.iter_install_scripts(ctx)
+        self.scan_installed(sorted(installed_dirs), ctx)
         return ctx
+
+    def scan_installed(self, dirs: Sequence[Path], ctx: ScanContext) -> None:  # noqa: B027
+        """Inspect dependency trees already on disk, if this ecosystem keeps
+        them inside the project. Only code that runs by itself is read."""
 
     def discover_lockfiles(self, root: Path, files: list[Path]) -> list[Path]:
         return []
+
+
+def first_lines(text: str, pattern: re.Pattern[str]) -> dict[str, int]:
+    """Map the first group of every match to the line it first appears on, so
+    a parser can look lines up instead of searching the file per package."""
+    lines: dict[str, int] = {}
+    for number, line in enumerate(text.splitlines(), start=1):
+        m = pattern.match(line)
+        if m:
+            lines.setdefault(m.group(1), number)
+    return lines
+
+
+def is_link(entry: os.DirEntry[str]) -> bool:
+    """Symlink, or on Windows a junction (which is_symlink does not report)."""
+    if entry.is_symlink():
+        return True
+    attributes = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+    return bool(attributes & 0x400)  # FILE_ATTRIBUTE_REPARSE_POINT

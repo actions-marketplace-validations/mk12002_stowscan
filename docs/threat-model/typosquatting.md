@@ -15,7 +15,8 @@ close to an existing one.
 
 ## What Stowaway looks for
 
-R1 compares each **declared** dependency's normalized name against a bundled
+R1 compares the normalized name of each dependency, **declared or pulled in by
+another package**, against a bundled
 per-ecosystem **popularity corpus** and flags names that are suspiciously close to
 a well-known one *without themselves being well-known*. The distance model
 combines:
@@ -35,13 +36,18 @@ These structural transforms are the part grounded in the typosquatting-detection
 literature (TypoGard / SpellBound / TypoSmart); see
 [research notes](../research-notes/grounding-in-the-literature.md).
 
+**R1-ALIAS** covers a related trick: an npm alias, Cargo rename or Go `replace` that
+installs one package under the name of another, well-known one.
+
 ## Calibration
 
 A name close to a famous package is *suspicious*, not *proven malicious* — many
 legitimate packages sit near popular names on purpose (ecosystem plugins,
 community forks). So R1:
 
-- fires only when the candidate is **not itself** a known package,
+- fires only when the candidate is **not itself** among the 28,000 popular names,
+- stays quiet for npm scopes and Go modules, whose owner controls the namespace, unless
+  the owner's name is itself an imitation,
 - carries a **confidence** that reflects how strong the signal is,
 - reads "verify the dependency name," not "this is malware."
 

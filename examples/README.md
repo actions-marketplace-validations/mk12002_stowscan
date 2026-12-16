@@ -31,19 +31,24 @@ python examples/emit_reports.py ./out
 ## CLI, on the same sample
 
 ```sh
-# Human-readable HTML report + progress logs on stderr
-stowaway scan examples/sample_project --internal-prefix @acme/ -v
+# Readable report in the terminal
+stowaway scan examples/sample_project --internal-prefix @acme/
 
 # All formats, CI gate on P0 (exits 1 on this sample)
 stowaway scan examples/sample_project --internal-prefix @acme/ \
     --format all --out ./out --fail-on P0
 
-# Every rule and its false-positive characteristics
-stowaway rules list
+# What a rule means and when it is wrong
+stowaway explain R1
+
+# Judge names before installing them (exits 1)
+stowaway check npm express expresz
 ```
 
+[`stowaway.toml`](stowaway.toml) is a commented settings file to copy from.
+
 Expected on the sample: **R1** typosquat on `expresz` and **R2** dependency
-confusion on `@acme/telemetry` — score ~45/100, one P0 and one P1.
+confusion on `@acme/telemetry` — score 45/100, one P0 and one P1.
 
 Everything is offline (no network at scan time), static (scanned code is never
 executed), and deterministic (same input → byte-identical output apart from the

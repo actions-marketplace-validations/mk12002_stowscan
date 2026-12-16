@@ -3,15 +3,16 @@ message: "If you use Stowaway in your work, please cite it as below."
 title: "Stowaway: an offline software supply-chain integrity scanner"
 abstract: >-
   Stowaway is an offline, static, deterministic scanner that detects software
-  supply-chain attacks with no CVE — typosquatting, dependency confusion,
-  malicious install-time behavior, and lockfile tampering — across npm, PyPI,
-  Go, and Cargo, with zero runtime dependencies.
+  supply-chain attacks with no CVE: known-malicious packages, typosquatting,
+  dependency confusion, malicious install-time behavior, lockfile tampering,
+  and repository files that run by themselves. It covers npm, PyPI, Go, and
+  Cargo, with zero runtime dependencies.
 type: software
 authors:
   - family-names: Kumar
     given-names: Mohit
-version: 0.1.0
-date-released: "2026-08-07"
+version: 0.2.0
+date-released: "2026-12-16"
 license: Apache-2.0
 repository-code: "https://github.com/mk12002/Stowaway"
 url: "https://github.com/mk12002/Stowaway"

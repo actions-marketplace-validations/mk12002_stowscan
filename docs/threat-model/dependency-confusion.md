@@ -34,7 +34,12 @@ Then R2 flags:
 Because R2 fires on names *you have declared internal*, it is **explicit and
 high-confidence** — which is why an isolated R2 at HIGH confidence is one of the
 few [P0-alone rules](../architecture/risk-model.md). You asserted the namespace;
-a public-resolvable match to it is a real, actionable exposure.
+a public-resolvable match to it is a real, actionable exposure. If the names resolve
+from your own registry, pass it with `--trusted-registry`.
+
+**R2-INDEX** needs no prefix. It reports pip's `--extra-index-url`, `find-links` and
+uv's unsafe index strategies, in requirements files, `pyproject.toml` and `pip.conf`.
+pip takes the highest version from any index, so a public package can beat yours.
 
 ## Remediation the finding points to
 
@@ -45,8 +50,8 @@ per ecosystem).
 
 ## Scope and honesty
 
-Without `--internal-prefix`, R2 cannot know which names are internal, so it stays
-quiet rather than guessing — a false accusation here is expensive. The
+Without `--internal-prefix`, R2 cannot know which names are internal. It only reports
+names with words such as `internal` or `corp`, at low confidence. The
 network-dependent half of this problem (actually querying the public registry to
 confirm the name is *currently* registered) is **out of scope by design**:
 Stowaway is offline. It tells you the *exposure* exists; confirming live

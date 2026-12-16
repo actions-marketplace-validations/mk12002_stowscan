@@ -23,6 +23,17 @@ _GOSUM_LINE_RE = re.compile(
 )
 
 
+def _ref(path: str, version: str, manifest: str, alias: str = "") -> PackageRef:
+    return PackageRef(
+        name=path,
+        normalized=normalize_name(path, "go"),
+        ecosystem="go",
+        version=version,
+        declared_in=manifest,
+        alias=alias if alias != path else "",
+    )
+
+
 class GoEcosystem(Ecosystem):
     name = "go"
     manifest_names = ("go.mod",)
@@ -38,40 +49,45 @@ class GoEcosystem(Ecosystem):
         if text is None:
             return
         manifest_rel = rel(path, ctx)
-        in_require_block = False
+        block = ""  # the parenthesized directive we are inside, if any
         saw_module_or_require = False
+        required: list[PackageRef] = []
+        replaced: dict[str, tuple[str, str]] = {}
         for raw in text.splitlines():
             line = raw.split("//", 1)[0].strip()
             if not line:
                 continue
-            if line.startswith(("module ", "go ", "toolchain ")):
+            if block and line == ")":
+                block = ""
+                continue
+            directive, _, rest = line.partition(" ")
+            if block:
+                directive, rest = block, line
+            elif rest.strip() == "(":
+                block = directive
+                saw_module_or_require = saw_module_or_require or directive == "require"
+                continue
+            if directive in ("module", "go", "toolchain", "require"):
                 saw_module_or_require = True
+            if directive == "require":
+                m = _REQUIRE_LINE_RE.match(rest)
+                if m:
+                    required.append(_ref(m.group("path"), m.group("version"), manifest_rel))
+            elif directive == "replace":
+                old, arrow, new = rest.partition("=>")
+                if arrow and old.split() and new.split():
+                    target = new.split()
+                    replaced[old.split()[0]] = (target[0], target[1] if len(target) > 1 else "")
+
+        for ref in required:
+            if ref.name not in replaced:
+                ctx.declared.append(ref)
                 continue
-            if line.startswith("require ("):
-                in_require_block = True
-                saw_module_or_require = True
-                continue
-            if in_require_block and line == ")":
-                in_require_block = False
-                continue
-            candidate = line
-            if line.startswith("require "):
-                candidate = line[len("require ") :]
-                saw_module_or_require = True
-            elif not in_require_block:
-                continue
-            m = _REQUIRE_LINE_RE.match(candidate)
-            if m:
-                mod_path = m.group("path")
-                ctx.declared.append(
-                    PackageRef(
-                        name=mod_path,
-                        normalized=normalize_name(mod_path, "go"),
-                        ecosystem="go",
-                        version=m.group("version"),
-                        declared_in=manifest_rel,
-                    )
-                )
+            # The build uses the replacement, so that is what gets judged. A
+            # filesystem path has no version and is part of this project.
+            name, version = replaced[ref.name]
+            if version:
+                ctx.declared.append(_ref(name, version, manifest_rel, alias=ref.name))
         if not saw_module_or_require:
             ctx.findings.append(
                 malformed_finding(ctx, path, "no module/require directives found")

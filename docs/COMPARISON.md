@@ -1,115 +1,77 @@
-# Stowaway vs. the landscape
+# How Stowaway compares
 
-How Stowaway relates to existing supply-chain security tools and to the
-academic literature on typosquatting and malicious-package detection. This is
-positioning, not marketing — where other tools are stronger, that is stated.
+Several good tools cover parts of this problem. Their descriptions below come from
+their public documentation as of December 2026 and may have changed. No tool here
+was benchmarked against another.
 
-## The category
+| You want to | Use |
+|---|---|
+| Find known vulnerabilities (CVEs) | [OSV-Scanner](https://github.com/google/osv-scanner), `npm audit`, `pip-audit`, Dependabot |
+| Analyze the source of one package deeply, with registry metadata | [GuardDog](https://github.com/DataDog/guarddog) |
+| Audit GitHub Actions thoroughly | [zizmor](https://github.com/zizmorcore/zizmor) |
+| Block malicious packages at the moment of `npm install` | [Safe Chain](https://github.com/AikidoSec/safe-chain), [npq](https://github.com/lirantal/npq) |
+| Check a whole repository offline, including its lockfile, install scripts and auto-run files | Stowaway |
 
-Traditional **SCA / CVE scanners** (Dependabot, `npm audit`, `pip-audit`,
-Trivy, Grype, Snyk) answer *"does this dependency have a **known** published
-vulnerability?"* They match your dependency versions against advisory
-databases. That is necessary and it is **not** what Stowaway does.
+They work well together. Stowaway replaces none of them.
 
-Supply-chain **attacks** increasingly use malicious packages that have **no
-CVE** — they rely on typosquatting, dependency confusion, or compromised
-maintainer accounts, and the malicious behavior often runs at *install* time,
-before any code is imported. Detecting those requires looking at *names*,
-*resolution*, and *install-time behavior*, not a CVE feed. That is Stowaway's
-category, shared with tools like GuardDog, OSSGadget, Packj, and bespoke
-typosquatting detectors.
+## GuardDog
 
-## Feature comparison
+The closest neighbor. It analyzes the source of npm, PyPI, Go, RubyGems and Rust
+packages, GitHub Actions and VS Code extensions, using Semgrep and YARA rules plus
+registry metadata. It outputs SARIF and can scan local files.
 
-| Capability | Stowaway | GuardDog | OSSGadget | Packj | `npm audit` / SCA |
-|---|:--:|:--:|:--:|:--:|:--:|
-| Typosquatting (edit distance) | ✅ | ✅ | ➖ | ✅ | ❌ |
-| Typosquatting (structural: affix / reorder / pluralize / delimiter) | ✅ | ➖ | ❌ | ➖ | ❌ |
-| Dependency confusion (internal-prefix + mixed-registry) | ✅ | ➖ | ❌ | ➖ | ❌ |
-| Install-hook behavioral analysis | ✅ | ✅ | ✅ | ✅ | ❌ |
-| **Combination escalation** (network+env → CRITICAL) | ✅ | ➖ | ❌ | ➖ | ❌ |
-| Decoded-payload magic-byte detection | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Lockfile integrity (drift / hash downgrade / registry swap) | ✅ | ❌ | ❌ | ➖ | ➖ |
-| Fully offline (no registry API needed) | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Deterministic, byte-identical output | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Confidence marks on every finding | ✅ | ➖ | ❌ | ➖ | n/a |
-| SARIF output + CI gate + baseline suppression | ✅ | ➖ | ➖ | ❌ | ➖ |
-| Zero runtime dependencies | ✅ | ❌ | ❌ | ❌ | n/a |
-| Registry metadata (age, maintainer, downloads) | ❌ | ✅ | ➖ | ✅ | ➖ |
-| Dynamic / sandbox execution trace | ❌ | ❌ | ➖ | ✅ | ❌ |
-| Semgrep taint-based dataflow | ❌ | ✅ | ❌ | ➖ | ❌ |
+**Prefer GuardDog** to inspect a package's full source, for metadata signals such as
+package age and maintainer changes, or for RubyGems and extensions.
 
-✅ first-class · ➖ partial / possible · ❌ not supported. Competitor columns
-reflect published capabilities at the time of writing and may change.
+**Prefer Stowaway** to check a repository rather than a package: whether the lockfile
+installs what it claims, what a pull request changes, which files run on opening,
+and which protections are switched off. Stowaway also needs no network, no
+dependencies and no Docker on Windows.
 
-## Where Stowaway is deliberately different
+## OSV-Scanner
 
-**Offline-first.** GuardDog, Packj, and every SCA tool query registry or
-advisory APIs. Stowaway performs **zero network I/O at scan time** — the
-popularity corpus ships as static, versioned data. This makes it usable in
-air-gapped CI, gives byte-deterministic output for diffable pipelines, and
-removes the scanner itself as a data-egress concern. The cost is honest and
-documented: the registry-metadata signals those tools use (package age,
-maintainer changes, download counts) are **out of scope**. Stowaway
-complements them rather than replacing them.
+Matches your dependencies against the OSV database, which also lists malicious
+packages, and has an offline mode. It is the right tool for vulnerabilities and
+covers far more ecosystems. It reports only what is already known. Stowaway also
+looks for what nobody has reported yet.
 
-**Calibration as a product feature.** The research is blunt about this: naive
-typosquatting detection has false-positive rates as high as ~75%
-([TypoSmart, arXiv:2502.20528](https://arxiv.org/html/2502.20528v1)), and a
-scanner that cries wolf gets uninstalled. Stowaway encodes the two mechanisms
-the literature converges on:
+## zizmor
 
-- **The "popularity gap."** SpellBound/TypoGard flag a candidate only when it
-  is far less popular than the name it resembles. Offline, Stowaway's analogue
-  is: the suspect must **not itself be corpus-known** — two popular packages
-  that happen to look alike never fire.
-- **Combination over single signals.** A single install-time network call is
-  usually benign (a native module downloading a binary). Stowaway keeps single
-  behavioral signals at MEDIUM and reserves CRITICAL for *combinations*
-  (network + environment harvesting in one script), where the false-positive
-  rate collapses. Every finding also carries an explicit confidence mark, and
-  low-confidence findings say "verify", not "block".
+A dedicated static analyzer for GitHub Actions. Stowaway's four R8 rules cover only
+the mistakes behind well-known package compromises. If workflows are your concern,
+use zizmor.
 
-**Zero dependencies.** A security tool's own dependency tree is an attack
-surface. Stowaway is standard-library-only; GuardDog (Semgrep, requests),
-Packj, and OSSGadget all carry substantial trees.
+## Package manager protections
 
-## Grounding in the literature
+npm, pnpm and Yarn now have strong protections of their own, such as approving
+install scripts and waiting before installing new releases. Turn them on first.
+Stowaway's R9 rules report a repository that turns them off.
 
-- **Typosquatting taxonomy.** R1's transformation set — single-character
-  Damerau-Levenshtein edits, keyboard adjacency, homoglyphs, transpositions,
-  plus the structural transformations prefix/suffix augmentation, token
-  reordering, pluralization, and delimiter changes — follows the categories
-  enumerated in *SpellBound / TypoGard*
-  ([arXiv:2003.03471](https://arxiv.org/abs/2003.03471)) and *TypoSmart*
-  ([arXiv:2502.20528](https://arxiv.org/html/2502.20528v1)). The finding that
-  a Damerau-Levenshtein distance ≤ 2 covers the large majority of historical
-  typosquats directly informs R1's length-scaled distance thresholds.
-- **Behavioral / payload detection.** R3's decoded-payload magic-byte check
-  (base64/hex literals that unpack to an ELF/PE/archive header) mirrors the
-  encoded-payload detection in **GuardDog** and **OSSGadget**
-  ([OpenSSF, 2025](https://openssf.org/blog/2025/03/28/guarddog-strengthening-open-source-security-against-supply-chain-attacks/)).
-  Where those tools use Semgrep taint analysis (higher precision, heavier
-  dependency), Stowaway uses conservative regex patterns plus combination
-  escalation to keep the dependency footprint at zero — an explicit trade-off.
+## What Stowaway does differently
 
-## When to use what
+- **It treats the repository as the suspect.** Recent npm worms persist in agent
+  hooks and editor tasks, which dependency scanners do not read.
+- **A silent gap is a bug.** What could not be read is listed. Nothing readable means
+  no score, not a perfect one.
+- **Nothing in the project can switch it off.** Its `.gitignore` and `stowaway.toml`
+  are ignored unless you opt in, and an accepted finding returns if the content
+  changes.
+- **Same input, same output**, apart from one timestamp.
 
-- **Use an SCA/CVE scanner** (Dependabot, `pip-audit`, Trivy) for known
-  vulnerabilities in the versions you depend on. Stowaway does not do this.
-- **Use GuardDog or Packj** when you can reach the network and want
-  registry-metadata signals or dynamic execution traces.
-- **Use Stowaway** for an offline, deterministic, zero-dependency CI merge gate
-  that catches typosquats, dependency confusion, install-hook malware, and
-  lockfile tampering — the no-CVE attack classes — and runs the same in an
-  air-gapped pipeline as on a laptop.
+## What it does not do
 
-They are complementary layers, not substitutes.
+- Look at registry metadata, or download packages to inspect them.
+- Run code in a sandbox.
+- Follow data through a program. Semgrep-based tools are more precise here.
+- Publish a measured detection rate on real malware. A public benchmark is the next
+  item on the roadmap.
 
-## Sources
+## Research behind it
 
 - [SpellBound: Defending Against Package Typosquatting (arXiv:2003.03471)](https://arxiv.org/abs/2003.03471)
 - [TypoSmart: Low False-Positive Typosquatting Detection (arXiv:2502.20528)](https://arxiv.org/html/2502.20528v1)
-- [GuardDog / OpenSSF write-up](https://openssf.org/blog/2025/03/28/guarddog-strengthening-open-source-security-against-supply-chain-attacks/)
-- [Understanding NPM Malicious Package Detection: A Benchmark-Driven Empirical Analysis (arXiv:2603.27549)](https://arxiv.org/html/2603.27549v1)
-- [awesome-software-supply-chain-security](https://github.com/bureado/awesome-software-supply-chain-security)
+- [GuardDog, OpenSSF write-up](https://openssf.org/blog/2025/03/28/guarddog-strengthening-open-source-security-against-supply-chain-attacks/)
+- [Understanding NPM Malicious Package Detection (arXiv:2603.27549)](https://arxiv.org/html/2603.27549v1)
+
+The [research notes](research-notes/grounding-in-the-literature.md) say which design
+decision came from which paper.

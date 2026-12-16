@@ -8,7 +8,7 @@ ones, and combination escalations resolve before anything else.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from stowaway.core.models import (
@@ -38,7 +38,7 @@ _R1_PLUS_R3 = ("R1", "R3-")
 # Rules whose isolated HIGH-severity/HIGH-confidence firing is enough for P0:
 # credential access, payload drop, persistence at install, and explicit
 # (user-configured) dependency confusion.
-_P0_ALONE_RULES = {"R3-B3", "R3-B5", "R3-B6", "R2"}
+_P0_ALONE_RULES = {"R3-B3", "R3-B5", "R3-B6", "R2", "R4-MISMATCH", "R6"}
 
 
 @dataclass(frozen=True)
@@ -74,7 +74,8 @@ def find_escalations(findings: list[Finding]) -> list[Escalation]:
             )
 
     # R1 + any R3: squatted name that also acts at install time.
-    rule_ids = {f.rule_id for f in findings}
+    # Weak resemblances do not count: `node-sass` is one affix from `sass`.
+    rule_ids = {f.rule_id for f in findings if f.confidence >= Confidence.MEDIUM}
     if "R1" in rule_ids and any(r.startswith("R3-") for r in rule_ids):
         r3 = sorted(r for r in rule_ids if r.startswith("R3-"))
         escalations.append(
@@ -141,7 +142,7 @@ def assess(package: PackageRef, findings: list[Finding]) -> RiskAssessment:
             priority = Priority.P0
             why = (
                 "high-confidence credential-access / payload / persistence / "
-                "explicit-confusion signal; act before install"
+                "explicit-confusion / swapped-package signal; act before install"
             )
         elif max(high_confidences) >= Confidence.MEDIUM or corroborating >= 2:
             priority = Priority.P1
@@ -192,16 +193,22 @@ def assess_all(findings: list[Finding]) -> list[RiskAssessment]:
 # ---------------------------------------------------------------------------
 
 SCORE_FORMULA = (
-    "score = max(0, 100 - 40*P0 - 15*P1 - 5*P2 - 1*P3); "
+    "score = max(0, 100 - 40*P0 - 15*P1 - min(30, 5*P2) - min(10, 1*P3)); "
     "a clean project scores 100, any P0 drops it to 60 or below"
 )
 
 _SCORE_WEIGHTS = {Priority.P0: 40, Priority.P1: 15, Priority.P2: 5, Priority.P3: 1}
+_SCORE_CAPS = {Priority.P2: 30, Priority.P3: 10}
 
 
 def project_score(assessments: list[RiskAssessment]) -> int:
     """Transparent 0-100 supply-chain risk score (100 = clean)."""
-    penalty = sum(_SCORE_WEIGHTS[a.priority] for a in assessments)
+    counts = Counter(a.priority for a in assessments)
+    # "Verify this" findings are capped: a pile of them never reads as an attack.
+    penalty = sum(
+        min(_SCORE_CAPS.get(priority, 100), weight * counts[priority])
+        for priority, weight in _SCORE_WEIGHTS.items()
+    )
     return max(0, 100 - penalty)
 
 

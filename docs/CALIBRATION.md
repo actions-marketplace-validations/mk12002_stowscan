@@ -1,50 +1,73 @@
-# Calibration — real-world false-positive results
+# Calibration
 
-A supply-chain scanner's fatal failure is crying wolf: one false CRITICAL on a
-popular package and the team disables it. So the headline metric for Stowaway is
-not "how much does it detect" but "how quiet is it on legitimate code."
+A scanner that cries wolf gets switched off. These are the false alarms measured on
+version 0.2.0 in December 2026, with the limits of each measurement.
 
-## Method
+## Package names
 
-Four well-known, legitimate open-source projects — one per ecosystem — were
-scanned with their real, unmodified upstream manifests fetched directly from
-GitHub. No configuration, no `--internal-prefix`, default rules.
+`tools/build_data.py` takes the most popular packages from public rankings. The top
+of each list ships with Stowaway. The next 1,000 to 5,000 names are kept aside in
+`benchmarks/data/`: real, popular packages the matcher has never seen. Each one that
+gets flagged is a false alarm.
 
-## Results
+| Ecosystem | Names | HIGH (P1) | MEDIUM | LOW | Would fail at P1 |
+|---|---:|---:|---:|---:|---:|
+| npm | 5,000 | 5 | 78 | 43 | 0.10% |
+| PyPI | 5,000 | 9 | 132 | 57 | 0.18% |
+| Cargo | 1,000 | 1 | 40 | 14 | 0.10% |
+| Go | 1,000 | 0 | 1 | 2 | 0.00% |
 
-| Project | Ecosystem | Real dependencies analyzed | Findings | Score |
-|---|---|---:|---:|---:|
-| [pallets/flask](https://github.com/pallets/flask) | PyPI | 8 | 0 | 100/100 |
-| [expressjs/express](https://github.com/expressjs/express) | npm | 44 | 0 | 100/100 |
-| [BurntSushi/ripgrep](https://github.com/BurntSushi/ripgrep) | Cargo | 10 | 0 | 100/100 |
-| [kubernetes/kubectl](https://github.com/kubernetes/kubectl) | Go | 91 | 0 | 100/100 |
-| **Total** | | **153** | **0** | — |
-
-**153 real dependencies across all four ecosystems produced zero false
-positives.** Every project scored a clean 100/100.
-
-## Why this matters, and what it does *not* prove
-
-This is evidence that Stowaway's calibration — the corpus-membership gate on
-R1 (a suspect must not itself be a known package), the confidence gradient, and
-the reservation of CRITICAL for *combinations* rather than single signals —
-keeps the false-positive rate low on real, healthy dependency sets. For context,
-the research literature reports naive typosquatting detectors reaching
-false-positive rates as high as ~75%
-([TypoSmart, arXiv:2502.20528](https://arxiv.org/html/2502.20528v1)).
-
-It does **not** prove Stowaway catches every attack. These projects are clean, so
-this run measures the false-positive axis only. Detection (true positives) is
-measured separately by the fixture suite, which asserts exact rule firings on
-inert benign mimics of each attack class — see
-[`tests/test_ecosystems.py`](https://github.com/mk12002/Stowaway/blob/main/tests/test_ecosystems.py).
-
-## Reproduce
+**Limits.** These names are still fairly popular. A project with many obscure
+dependencies will see more. The sets were looked at while the matcher was being
+tuned, so they are not a blind test.
 
 ```sh
-# Fetch a real manifest and scan it — expect score 100, zero findings.
-curl -fsSL https://raw.githubusercontent.com/pallets/flask/main/pyproject.toml -o /tmp/flask/pyproject.toml
-stowaway scan /tmp/flask --format json
+python benchmarks/run_accuracy.py
 ```
 
-A clean scan is evidence, not proof. But 0 / 153 is a good place to start from.
+The same script changes popular names the way a typist would and checks that the
+matcher notices. It finds all of them, which is expected because the matcher is built
+to find exactly those edits. Treat it as a test of the code, not as a detection rate.
+
+## Install scripts
+
+1,594 npm packages were installed from the registry with scripts disabled, then
+scanned. They were chosen to include many packages with install scripts.
+
+| Priority | Packages | Why |
+|---|---:|---|
+| P0 | 0 | |
+| P1 | 3 | `bun`, `chromedriver`, `ngrok`: each downloads a program while installing |
+| P2 | 6 | One signal each, such as using the network |
+
+The P1 results describe what those packages really do, and they are still false
+alarms if you trust them. The rules were tuned on this set, so a different selection
+may do worse. A further 233 installed Python packages gave no findings.
+
+## Real projects
+
+The manifests and lockfiles in the top folder of 12 well-known projects:
+
+| Result | Projects |
+|---|---|
+| No findings | core (Home Assistant), Django, FastAPI, Flask, Next.js, React, Tokio, Vite |
+| One or two findings, none above P2 | Grafana (94), Ruff (95), Superset (95), VS Code (95) |
+
+Only the top folder was scanned, and these projects were also used for tuning.
+
+```sh
+python benchmarks/run_calibration.py path/to/project another/project
+```
+
+## What this does not show
+
+How much real malware Stowaway catches. The test suite proves that each rule fires on
+harmless imitations of known attacks. That shows the rules work as designed, not how
+they do against an attacker who adapts. Measuring that needs a public set of real
+malicious packages and a comparison with other tools, which has not been done.
+
+## Report a false alarm
+
+Please open a
+[false positive report](https://github.com/mk12002/Stowaway/issues/new/choose). They
+are treated as bugs.

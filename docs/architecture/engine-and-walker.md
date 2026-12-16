@@ -7,44 +7,47 @@ line of hardening lives.
 ## `scan()` — the orchestrator
 
 ```python
-def scan(root, corpus, ecosystems=None, generated_at=None) -> Report
+def scan(root, corpus, ecosystems=None, generated_at=None, *, intel=None,
+         exclude=(), respect_gitignore=False, scan_installed=True,
+         ignore_rules=()) -> Report
 ```
 
-1. Build an empty `Report` stamped with the tool version and a single ISO-8601
-   `generated_at` timestamp — **the only source of nondeterminism in the whole
-   system**. Pin it (as the tests and examples do) and every emitter is
+1. Build an empty `Report` with the tool version and one `generated_at` timestamp,
+   **the only source of nondeterminism**. Pin it, as the tests do, and every report is
    byte-reproducible.
-2. If the target is not a directory, warn and return early (fail soft).
-3. `walk_project(root)` → the discovered manifest/lockfile paths.
-4. For each selected ecosystem: parse → `ScanContext`; skip ecosystems with no
-   manifests or lockfiles; collect parser-level findings (R0 malformed) and run
-   all five rules.
-5. `apply_risk_model(report)` then `report.finalize()` (stable sort).
+2. `discover(root)` walks the tree and returns the files worth reading, the folders of
+   installed packages, and any gaps.
+3. `collect()` runs each ecosystem's parser and yields a `ScanContext`.
+4. Run every rule on each context. R6 also receives the malware feeds (`intel`).
+5. Add the gaps: unsupported ecosystems, scripts that could not be read, limits hit.
+6. `apply_risk_model(report)`, then `report.finalize()` for a stable sort.
 
-Progress is logged through the standard `logging` module
-(`logging.getLogger("stowaway.core.engine")`). The library never configures a
-handler — that is the CLI's job — so `import stowaway` stays silent unless the
-caller opts in (`stowaway scan … -v`).
+`stowaway diff` (`diff.py`) reuses `discover`, `collect` and `scan` on two versions of
+a project and compares the results.
 
-## The walker — bounded and safe by construction
+Progress goes to the standard `logging` module. The library never configures a
+handler, so `import stowaway` stays silent.
 
-`walk_project` uses `os.walk(root, followlinks=False)` and applies four bounds:
+## The walker
 
-| Bound | Mechanism | Why |
+| Limit | How | Why |
 |---|---|---|
-| **No symlink following** | `followlinks=False` | A symlinked directory can't redirect the walk outside the tree. |
-| **Vendored trees excluded** | `DEFAULT_EXCLUDED_DIRS` (`node_modules`, `vendor`, `target`, `.git`, `.venv`, `site-packages`, …) | Third-party trees would drown the scan in noise; your *own* manifests are what matter. |
-| **`.gitignore` subset** | exact names, trailing-slash dirs, and simple globs | Respect the project's own ignore intent. Negation (`!`) and anchored-path semantics are **not** implemented (documented limitation). |
-| **File-count cap** | `MAX_FILES_WALKED = 200_000` | A pathological tree can't make the walk run unbounded; the scan degrades to *partial* with a warning. |
+| **No links followed** | Symlinks and Windows junctions are skipped | A link cannot lead the walk out of the project. |
+| **Installed and generated folders set aside** | `DEFAULT_EXCLUDED_DIRS` | Their own manifests are noise. `node_modules` and virtual environments are read separately, and only for code that runs by itself. |
+| **Hidden folders skipped** | except those in `_REPO_DIRS`, such as `.github`, `.vscode` and `.claude` | Those hold files that act on their own. |
+| **File count** | `MAX_FILES_WALKED = 200_000` | A huge tree stops the walk and is reported as a gap. |
 
-Only files whose names are in a fixed allow-list are ever returned —
-`package.json`, `package-lock.json`, `requirements.txt`, `pyproject.toml`,
-`Cargo.toml`, `go.mod`, and so on. **Everything else, including every binary, is
-skipped without being opened.**
+Only names on an allow list are returned. Everything else is skipped without being
+opened.
 
-The scanned repo's `.gitignore` is itself untrusted, so its consumption is
-bounded too (`_MAX_GITIGNORE_PATTERNS = 5000`, `_MAX_GITIGNORE_PATTERN_LEN =
-256`) — defense in depth against a hostile ignore file.
+**The project's `.gitignore` is ignored by default.** It is untrusted, and one line in
+it would hide a payload. `--respect-gitignore` opts in, with a limit on its size and a
+simple subset of the syntax (no negation, no anchoring).
+
+## Coverage
+
+`Report.coverage` is `complete`, `partial` or `none`, and `Report.gaps` says what was
+not read. Every report shows the gaps. With `none`, no score is shown.
 
 ## Where the confinement guarantee is enforced
 
@@ -56,5 +59,5 @@ guard, covered in **[Parsers](parsers.md)** and the
 
 ---
 
-Next: **[Parsers](parsers.md)** — turning four messy formats into one clean
+Next: **[Parsers](parsers.md)** — turning many formats into one clean
 context.

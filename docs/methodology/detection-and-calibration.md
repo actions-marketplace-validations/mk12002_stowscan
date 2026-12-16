@@ -6,10 +6,11 @@ methodology those commitments produce.
 
 ## Offline, static, deterministic
 
-- **Offline** — zero network I/O at scan time. Detection compares against a
+- **Offline** — no network during a scan. Detection compares against a
   *bundled* corpus and inspects *local* files. The same scan runs identically in
   an air-gapped CI runner. The cost is corpus freshness (a stale corpus degrades
-  typosquat recall), which is why the corpus is versioned and overridable.
+  typosquat recall), which is why the corpus is versioned and overridable, and why
+  `stowaway update` exists as a separate, opt-in command for malware data.
 - **Static** — scanned code is **never executed**. Install hooks are read as
   text and matched against behavioral patterns; encoded payloads are decoded in
   memory and inspected by magic bytes, never written or run. The cost is that
@@ -17,7 +18,7 @@ methodology those commitments produce.
   the common shapes, it does not claim to see through everything.
 - **Deterministic** — same input → **byte-identical** output, apart from a single
   `generated_at` timestamp. Every stable sort is applied once in
-  `Report.finalize()`, so all three emitters inherit determinism. This is what
+  `Report.finalize()`, so every emitter inherits determinism. This is what
   makes Stowaway safe as a CI gate: a scan can't flap.
 
 ## Why offline static heuristics, and where they stop
@@ -82,5 +83,6 @@ Detection is proven two ways:
   CRITICAL fixture and must trip the P0 gate, and scans a clean fixture and must
   pass it.
 
-The false-positive axis is measured separately on real public projects — see
+False alarms are measured separately, on popular package names, installed packages and
+real projects. Real-world detection has not been measured yet. See
 [calibration](../CALIBRATION.md).

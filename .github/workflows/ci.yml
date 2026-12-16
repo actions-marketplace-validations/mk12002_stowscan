@@ -2,12 +2,25 @@ name: ci
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.11", "3.12"]
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          - os: windows-latest
+            python: "3.13"
+          - os: macos-latest
+            python: "3.13"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,29 +34,37 @@ jobs:
         run: mypy
       - name: Test
         run: pytest --cov=stowaway --cov-report=term-missing
-      - name: Dogfood — the CRITICAL npm fixture must trip the P0 gate
+      - name: The CRITICAL npm fixture must trip the P0 gate
         run: |
-          # Stowaway scans its own fixture; the B1+B2 combination is a P0, so
-          # --fail-on P0 must exit 1. Any other exit code fails CI.
-          set +e
+          # Any exit code other than 1 is a failure.
+          rc=0
           stowaway scan tests/fixtures/npm-project --internal-prefix mycorp- \
-            --format sarif --out ci-report --fail-on P0 --quiet
-          rc=$?
-          set -e
+            --format sarif --out ci-report --fail-on P0 --quiet || rc=$?
           if [ "$rc" -ne 1 ]; then
             echo "ERROR: expected exit 1 from the P0 gate, got $rc"
             exit 1
           fi
-          echo "Gate correctly tripped on the CRITICAL fixture (exit 1)."
-      - name: Dogfood — the clean fixture must pass the gate
+      - name: The clean fixture must pass the gate
         run: |
           stowaway scan tests/fixtures/clean-project \
             --format json --out ci-clean --fail-on P0 --quiet
 
+  action:
+    # Scan this repository with its own action, exactly as a user would.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          fail-on: P1
+          # Both folders hold suspicious names on purpose.
+          args: |
+            --exclude=tests/fixtures
+            --exclude=examples
+
   build:
-    # Build the distributions once, validate them, and publish them as workflow
-    # artifacts. The release workflow rebuilds from a tag; this proves the
-    # package is always buildable on every push/PR.
+    # Prove on every push that the package builds, installs and runs.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,12 +77,25 @@ jobs:
           python -m build
       - name: Check distribution metadata
         run: twine check dist/*
-      - name: Verify the wheel is installable and the CLI runs
+      - name: Verify the wheel carries its data and the CLI runs
         run: |
           python -m venv /tmp/venv
           /tmp/venv/bin/pip install dist/*.whl
+          cd /tmp
           /tmp/venv/bin/stowaway version
+          /tmp/venv/bin/stowaway check npm express
+          ! /tmp/venv/bin/stowaway-scan check npm expresz
       - uses: actions/upload-artifact@v4
         with:
           name: distributions
           path: dist/*
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "mkdocs-material>=9.5" "mkdocs<2"
+      - run: mkdocs build --strict

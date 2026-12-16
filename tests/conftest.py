@@ -11,6 +11,12 @@ from stowaway.core.models import Report
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def _no_user_feeds(tmp_path_factory, monkeypatch):
+    """Feeds a developer downloaded must not change test results."""
+    monkeypatch.setenv("STOWAWAY_DATA_DIR", str(tmp_path_factory.mktemp("data")))
+
+
 @pytest.fixture()
 def fixtures_dir() -> Path:
     return FIXTURES
