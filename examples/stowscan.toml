@@ -1,0 +1,22 @@
+# Settings for Stowscan. Every key is optional; an unknown key is an error.
+# Use it with:  stowscan scan --config stowscan.toml
+# A stowscan.toml inside a scanned project is never applied without --config.
+
+# Your private package names. Turns on high-confidence confusion checks.
+internal-prefixes = ["@acme/", "acme-"]
+
+# Your private registries or mirrors.
+trusted-registries = ["npm.acme.example"]
+
+# Files and folders to skip.
+exclude = ["tests/fixtures"]
+
+# Exit 1 at or above this priority: P0, P1, P2 or P3.
+fail-on = "P1"
+
+# A whole family such as "R8" works too.
+# ignore-rules = ["R8-PIN"]
+# ecosystems = ["npm", "pypi", "go", "cargo", "repo"]
+# baseline = ".stowscan-baseline.json"   # relative to this file
+# corpus = "corpus"                      # relative to this file
+# require-complete = true                # exit 1 if anything could not be read

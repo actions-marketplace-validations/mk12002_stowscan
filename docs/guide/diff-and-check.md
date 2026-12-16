@@ -1,11 +1,11 @@
 # Checking changes and names
 
-## `stowaway diff`
+## `stowscan diff`
 
 ```sh
-stowaway diff origin/main              # working tree against a branch
-stowaway diff v1.2.0 --head v1.3.0     # two commits
-stowaway diff origin/main services/api # one folder
+stowscan diff origin/main              # working tree against a branch
+stowscan diff v1.2.0 --head v1.3.0     # two commits
+stowscan diff origin/main services/api # one folder
 ```
 
 The report has two parts: the locked packages that were added, removed or changed,
@@ -29,11 +29,11 @@ In CI, make sure the base commit is present: `git fetch origin main`, or
 `diff` does not read `node_modules`, so it can say that a package gained an install
 script but not what the script does.
 
-## `stowaway check`
+## `stowscan check`
 
 ```sh
-stowaway check npm lodash expresz @types/node@22.0.0
-stowaway check pypi requests==2.32.0 --strict
+stowscan check npm lodash expresz @types/node@22.0.0
+stowscan check pypi requests==2.32.0 --strict
 ```
 
 | Verdict | Meaning | Exit code |

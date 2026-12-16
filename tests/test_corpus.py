@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stowaway.core.corpus import (
+from stowscan.core.corpus import (
     damerau_levenshtein,
     fold_separators,
     load_corpus,

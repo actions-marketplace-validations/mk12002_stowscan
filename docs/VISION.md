@@ -1,6 +1,6 @@
 # Vision
 
-Stowaway answers one question: **is this repository safe to open, install and
+Stowscan answers one question: **is this repository safe to open, install and
 build?**
 
 Vulnerability scanners answer a different one, whether a dependency has a known flaw.

@@ -1,4 +1,4 @@
-// INERT test fixture for Stowaway (Go). Go has no install hooks, so this
+// INERT test fixture for Stowscan (Go). Go has no install hooks, so this
 // fixture exercises typosquat + confusion + go.sum integrity only.
 module github.com/example-fixture/app
 

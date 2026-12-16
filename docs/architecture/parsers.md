@@ -33,7 +33,7 @@ an **honest scope statement per ecosystem** is part of the design.
 ## Following a hook
 
 A hook seldom contains its payload; it says `node setup.mjs`. `hooks.follow()` turns a
-command into the files it would run, then follows relative imports between them. It
+command into the files it would run, then follows relative imports and started scripts between them. It
 understands chained commands, `npm run`, and the usual runtimes. Limits: 60 files, four
 levels, and never outside the scanned folder. What it cannot find or finish becomes a
 gap.
@@ -52,7 +52,8 @@ The input is hostile. Every parser obeys the same rules, enforced by review and
    `read_bytes()`, or `.resolve().is_file()` directly on an influenced path.
 3. **Degrade, never crash** — a malformed manifest yields a LOW "malformed"
    finding (R0), caught including `RecursionError` (a deeply nested JSON/TOML
-   input must not blow the stack).
+   input must not blow the stack). If a parser still raises, `base.py` catches it,
+   reports the file under R0 and lists it as a gap.
 4. **Cap script analysis** — install-script text is bounded (`MAX_SCRIPT_BYTES =
    1 MiB`) so a giant hook can't dominate the scan.
 

@@ -1,4 +1,4 @@
-# INERT test fixture for Stowaway (PyPI).
+# INERT test fixture for Stowscan (PyPI).
 requests==2.31.0
 reqeusts==1.0.0
 internal-billing==0.4.2

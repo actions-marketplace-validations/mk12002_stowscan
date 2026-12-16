@@ -9,10 +9,10 @@ can't hide behind a green suite.
 
 from __future__ import annotations
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
-from stowaway.ecosystems.cargo_eco import CargoEcosystem
-from stowaway.ecosystems.pypi_eco import PypiEcosystem
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
+from stowscan.ecosystems.cargo_eco import CargoEcosystem
+from stowscan.ecosystems.pypi_eco import PypiEcosystem
 
 
 def _declared(eco_cls, tmp_path):

@@ -1,5 +1,5 @@
 <!--
-Thanks for contributing to Stowaway. Please read docs/CONTRIBUTING.md first —
+Thanks for contributing to Stowscan. Please read docs/CONTRIBUTING.md first —
 especially the inert-fixture law (the repo must never contain functional
 malware) and the "calibration is the product" principle.
 -->
@@ -26,7 +26,7 @@ Closes #
 - [ ] New detection behavior has an **inert** fixture and a test asserting exact
       rule firings, confidences, and severities
 - [ ] New/changed rules document their **false-positive modes** (shown by
-      `stowaway rules list`)
+      `stowscan rules list`)
 - [ ] No new runtime dependency (or it is justified in the PR description)
 - [ ] No fabricated threat intelligence (no invented CVEs, incidents, or stats)
 - [ ] `CHANGELOG.md` updated under `[Unreleased]` if user-facing

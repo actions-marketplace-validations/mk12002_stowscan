@@ -18,9 +18,9 @@ import random
 from collections import Counter
 from pathlib import Path
 
-from stowaway.core.corpus import KEYBOARD_ADJACENT, TOP_TIER, load_corpus, normalize_name
-from stowaway.core.models import PackageRef, ScanContext
-from stowaway.rules import typosquat
+from stowscan.core.corpus import KEYBOARD_ADJACENT, TOP_TIER, load_corpus, normalize_name
+from stowscan.core.models import PackageRef, ScanContext
+from stowscan.rules import typosquat
 
 DATA = Path(__file__).parent / "data"
 

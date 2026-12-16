@@ -1,10 +1,10 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/mk12002/Stowaway/security/advisories/new
+    url: https://github.com/mk12002/stowscan/security/advisories/new
     about: >
       Path escape, code execution, DoS on crafted input, or other security
       issues — report privately here, not as a public issue. See SECURITY.md.
   - name: Question or discussion
-    url: https://github.com/mk12002/Stowaway/discussions
+    url: https://github.com/mk12002/stowscan/discussions
     about: Usage questions, calibration philosophy, and general discussion.

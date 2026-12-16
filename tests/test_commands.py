@@ -9,14 +9,14 @@ import zipfile
 
 import pytest
 
-from stowaway import mcp_server, update
-from stowaway.check import KNOWN, MALICIOUS, SUSPICIOUS, UNKNOWN, check_package, split_spec
-from stowaway.cli import main
-from stowaway.core.config import ConfigError, load_config
-from stowaway.core.corpus import load_corpus
-from stowaway.core.intel import Intel, load_intel
-from stowaway.diff import _safe_path
-from stowaway.emitters import markdown_emitter, text_emitter
+from stowscan import mcp_server, update
+from stowscan.check import KNOWN, MALICIOUS, SUSPICIOUS, UNKNOWN, check_package, split_spec
+from stowscan.cli import main
+from stowscan.core.config import ConfigError, load_config
+from stowscan.core.corpus import load_corpus
+from stowscan.core.intel import Intel, load_intel
+from stowscan.diff import _safe_path
+from stowscan.emitters import markdown_emitter, text_emitter
 from tests.conftest import FIXTURES
 from tests.helpers import npm_lock, project, scan_files
 
@@ -217,13 +217,13 @@ def test_config_is_applied_only_when_asked(tmp_path, capsys):
         tmp_path,
         {
             "package.json": {"name": "a", "dependencies": {"expresz": "1"}},
-            "stowaway.toml": 'ignore-rules = ["R1"]\nfail-on = "P1"\n',
+            "stowscan.toml": 'ignore-rules = ["R1"]\nfail-on = "P1"\n',
         },
     )
     assert main(["scan", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "expresz" in out and "not applied" in out
-    assert main(["scan", str(tmp_path), "--config", str(tmp_path / "stowaway.toml")]) == 0
+    assert main(["scan", str(tmp_path), "--config", str(tmp_path / "stowscan.toml")]) == 0
     assert "expresz" not in capsys.readouterr().out
 
 
@@ -245,7 +245,7 @@ def test_config_paths_are_relative_to_the_file(tmp_path):
 
 
 def test_nothing_analyzed_never_looks_clean(tmp_path, capsys):
-    from stowaway.emitters import html_emitter, json_emitter, sarif_emitter
+    from stowscan.emitters import html_emitter, json_emitter, sarif_emitter
 
     r = scan_files(tmp_path, {"README.md": "x"})
     assert "not analyzed" in text_emitter.emit(r) and "100" not in text_emitter.emit(r)
@@ -275,7 +275,7 @@ def test_format_list_and_stdout(tmp_path, capsys):
     target = str(FIXTURES / "npm-project")
     assert main(["scan", target, "--format", "json,markdown", "--out", str(tmp_path / "o")]) == 0
     names = {p.name for p in (tmp_path / "o").iterdir()}
-    assert names == {"stowaway-report.json", "stowaway-report.md"}
+    assert names == {"stowscan-report.json", "stowscan-report.md"}
     assert main(["scan", target, "--format", "json,html", "--out", "-"]) == 2
     with pytest.raises(SystemExit):
         main(["scan", target, "--format", "pdf"])
@@ -289,8 +289,8 @@ def test_explain(capsys):
 
 
 def test_every_emitted_rule_is_in_the_catalog():
-    from stowaway.core.engine import scan
-    from stowaway.rules import rule_catalog
+    from stowscan.core.engine import scan
+    from stowscan.rules import rule_catalog
 
     ids = {e["id"] for e in rule_catalog()}
     for name in ("npm-project", "pypi-project", "go-project", "cargo-project"):

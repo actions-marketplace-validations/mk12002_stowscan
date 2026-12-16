@@ -1,7 +1,7 @@
 {
   "name": "acme-web",
   "version": "1.4.2",
-  "description": "Inert sample project for Stowaway's examples — declares a typosquat and an internal-namespace package name. Contains NO executable code.",
+  "description": "Inert sample project for Stowscan's examples — declares a typosquat and an internal-namespace package name. Contains NO executable code.",
   "dependencies": {
     "express": "^4.18.2",
     "lodash": "^4.17.21",

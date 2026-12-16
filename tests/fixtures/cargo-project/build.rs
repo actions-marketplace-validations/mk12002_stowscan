@@ -1,6 +1,6 @@
 // INERT TEST FIXTURE — benign mimic of a malicious build.rs.
 //
-// This makes Stowaway's B1 (network) and B3 (credential-path) detectors fire,
+// This makes Stowscan's B1 (network) and B3 (credential-path) detectors fire,
 // which combine (B1+B3) to escalate to CRITICAL. It performs NO real network
 // I/O and reads NO real credentials: the "network" line is a print, and the
 // credential path appears only inside a string that is printed, never opened.

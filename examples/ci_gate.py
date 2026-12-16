@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Use Stowaway as a CI merge gate from Python.
+"""Use Stowscan as a CI merge gate from Python.
 
-Mirrors what `stowaway scan . --fail-on P0` does in a pipeline: scan, and exit
+Mirrors what `stowscan scan . --fail-on P0` does in a pipeline: scan, and exit
 non-zero if any package is assessed at or above a chosen priority threshold, so
 a bad dependency blocks the merge. Writes a SARIF report alongside for
 code-scanning upload.
@@ -17,10 +17,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
-from stowaway.core.models import Priority
-from stowaway.emitters import sarif_emitter
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
+from stowscan.core.models import Priority
+from stowscan.emitters import sarif_emitter
 
 SAMPLE = Path(__file__).parent / "sample_project"
 THRESHOLD = Priority.P0  # block only the most urgent; raise to P1/P2 to tighten
@@ -30,7 +30,7 @@ def main() -> int:
     report = scan(SAMPLE, load_corpus(internal_prefixes=("@acme/",)))
 
     # Emit SARIF for GitHub code scanning (github/codeql-action/upload-sarif).
-    out = Path("stowaway-report.sarif")
+    out = Path("stowscan-report.sarif")
     out.write_text(sarif_emitter.emit(report), encoding="utf-8", newline="\n")
 
     gated = report.findings_at_or_above(THRESHOLD)

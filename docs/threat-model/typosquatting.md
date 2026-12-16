@@ -13,7 +13,7 @@ It works because **package names are a namespace with no spell-check**. Registri
 are first-come-first-served and don't reject a new name for being confusingly
 close to an existing one.
 
-## What Stowaway looks for
+## What Stowscan looks for
 
 R1 compares the normalized name of each dependency, **declared or pulled in by
 another package**, against a bundled

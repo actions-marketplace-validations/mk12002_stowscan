@@ -1,33 +1,33 @@
-# Stowaway
+# Stowscan
 
 **Is this repository safe to open, install and build?**
 
-Stowaway scans a project for supply-chain attacks that have no CVE: known-malicious
+Stowscan scans a project for supply-chain attacks that have no CVE: known-malicious
 packages, typosquats, dependency confusion, malicious install scripts, tampered
 lockfiles, and files that run code the moment you open the folder. It covers npm,
 PyPI, Go and Cargo.
 
 ![Terminal output of a scan that stops a build](images/terminal.svg)
 
-A scan is offline and never runs the code it reads. Stowaway has no dependencies
+A scan is offline and never runs the code it reads. Stowscan has no dependencies
 beyond Python 3.11.
 
 ## Install
 
 ```sh
-pip install git+https://github.com/mk12002/Stowaway
+pip install git+https://github.com/mk12002/stowscan
 ```
 
-Once 0.2.0 is on PyPI, `pip install stowaway-scan` will work too. The package named
-`stowaway` on PyPI is an unrelated project.
+Once 0.2.0 is on PyPI, `pip install stowscan` will work, and so will `uvx stowscan`
+without installing anything.
 
 ## Start here
 
 ```sh
-stowaway scan                         # scan this folder
-stowaway diff origin/main             # only what this branch introduces
-stowaway check npm lodash expresz     # judge names before you install them
-stowaway explain R4-MISMATCH          # what a rule means, and when it is wrong
+stowscan                              # scan this folder
+stowscan diff origin/main             # only what this branch introduces
+stowscan check npm lodash expresz     # judge names before you install them
+stowscan explain R4-MISMATCH          # what a rule means, and when it is wrong
 ```
 
 | To | Read |

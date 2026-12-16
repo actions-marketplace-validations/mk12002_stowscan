@@ -17,12 +17,12 @@ still looks innocent.
 
 These are **structural** checks: they compare what the lockfile *claims* against
 what a well-formed, consistent lockfile *should* claim. No network is required —
-Stowaway isn't re-downloading packages to verify hashes; it's checking the
+Stowscan isn't re-downloading packages to verify hashes; it's checking the
 lockfile's internal consistency and the plausibility of its sources.
 
 ## Tampering shows best in a comparison
 
-Some changes look normal in a single lockfile. [`stowaway diff`](../guide/diff-and-check.md)
+Some changes look normal in a single lockfile. [`stowscan diff`](../guide/diff-and-check.md)
 compares two versions and reports a package whose contents changed under the same
 version, one that gained an install script, and one that moved to another host.
 
@@ -49,5 +49,5 @@ than either alone.
   and strong, not that they match freshly downloaded bytes — that would require
   network access. See [how it compares](../COMPARISON.md).
 
-These are documented rather than papered over, in keeping with Stowaway's
+These are documented rather than papered over, in keeping with Stowscan's
 principle that *a clean scan is evidence, not proof.*

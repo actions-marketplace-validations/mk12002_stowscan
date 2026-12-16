@@ -13,7 +13,7 @@ persistence.
 It works because **installation is code execution**, and most developers never
 read the install hooks of their transitive dependencies.
 
-## What Stowaway looks for
+## What Stowscan looks for
 
 R3 statically inspects install-script text (never executing it) for behavior
 classes, each a rule id:
@@ -35,7 +35,9 @@ classes, each a rule id:
 - Lifecycle scripts in your own `package.json`, plus `setup.py` and `build.rs`.
 - The same for every package already in `node_modules`, and `.pth` startup files in
   virtual environments.
-- The files those commands run, and the files *those* import, up to 60 files.
+- The files those commands run, the files *those* import, and the scripts they start
+  with `child_process`, `subprocess` or a shell, up to 60 files.
+- The project's own modules that `setup.py` imports.
 
 If a lockfile says a package has an install script that is not on disk, the report
 lists it as not covered. Run `npm ci --ignore-scripts` and scan again to read it.
@@ -46,7 +48,7 @@ obfuscator, and a hook that loads a bundle over 500 KB.
 ## Calibration: why single signals are conservative
 
 Each of B1–B3 alone is frequently **innocent**: telemetry pings, a native module
-downloading a prebuilt binary, a tool reading one config value. If Stowaway
+downloading a prebuilt binary, a tool reading one config value. If Stowscan
 screamed CRITICAL at every install-time network call, it would be uninstalled
 within a week. So single behavioral signals are usually **MEDIUM**, and CRITICAL
 is reserved for the **combination**:
@@ -70,12 +72,12 @@ Mach-O). It never writes or runs the decoded content. A blob that decodes to a
 harmless marker is ignored; a blob that decodes to an executable header is a
 strong payload-drop signal.
 
-## Safety of Stowaway's own repository
+## Safety of Stowscan's own repository
 
-Stowaway detects this malware; the repository contains **none**. Every fixture is
+Stowscan detects this malware; the repository contains **none**. Every fixture is
 a **benign mimic** — a `postinstall` that `console.log`s `"simulated-network-
 call"`, a base64 blob that decodes to `HARMLESS FIXTURE …` — enforced by
 `tests/test_inertness_guard.py`, which fails the build on any functional network
 code, credential read, `eval`/`exec` of decoded content, or a base64 blob that
 decodes to anything but the marker. See
-[Stowaway's own security](../THREAT_MODEL.md).
+[Stowscan's own security](../THREAT_MODEL.md).

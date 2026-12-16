@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Stowaway are documented here.
+All notable changes to Stowscan are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.0] - 2026-12-16
 
 ### Breaking
-- The PyPI package is named **`stowaway-scan`**; `stowaway` there belongs to an
-  unrelated project. The command and the import are still `stowaway`.
-- `stowaway scan` prints a readable report instead of writing an HTML file. Use
+- **Stowaway is now Stowscan.** The old name was taken on PyPI, npm and crates.io and
+  belongs to a well-known penetration-testing tool. The package, the command and the
+  import are all `stowscan`; settings move to `stowscan.toml`, `STOWSCAN_DATA_DIR`
+  and `stowscan-report.*`.
+- `stowscan scan` prints a readable report instead of writing an HTML file. Use
   `--format html` for the old behavior.
 - **Baselines must be regenerated.** Format 2 also covers the reviewed content, so
   an accepted install script that later changes is reported again. A version 1 file
@@ -25,13 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--respect-gitignore`. An untrusted project could use it to hide files.
 
 ### Added
-- `stowaway diff`: what a branch or pull request changes, with checks for changed
+- `stowscan` alone scans the current folder, and `stowscan PATH` scans another one.
+- `stowscan diff`: what a branch or pull request changes, with checks for changed
   contents under the same version, new install scripts and moved downloads.
-- `stowaway check`: judge package names before installing them.
-- `stowaway update`: download newer malicious-package data. The only command that
+- `stowscan check`: judge package names before installing them.
+- `stowscan update`: download newer malicious-package data. The only command that
   uses the network.
-- `stowaway explain`: what a rule means and when it is wrong.
-- `stowaway mcp`: a local Model Context Protocol server for coding agents.
+- `stowscan explain`: what a rule means and when it is wrong.
+- `stowscan mcp`: a local Model Context Protocol server for coding agents.
 - **R6** known-malicious packages, with 52,000 names included.
 - **R7** files that run code or steer an agent when a project is opened, **R8**
   dangerous GitHub workflows, **R9** weakened install settings and committed tokens.
@@ -41,21 +44,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Install scripts of packages in `node_modules`, and startup files in virtual
   environments, are analyzed.
 - Lockfiles: Yarn Berry, pnpm 5 to 9, `bun.lock`, uv, PDM, Pipenv, `pylock.toml`.
-- Terminal and Markdown reports, `stowaway.toml`, `--exclude`, `--ignore-rule`,
+- Terminal and Markdown reports, `stowscan.toml`, `--exclude`, `--ignore-rule`,
   `--trusted-registry`, `--require-complete`.
 - A GitHub Action, a pre-commit hook and a Dockerfile.
 - `-v` / `--verbose`, the examples, the documentation site, `SECURITY.md` and
   `CODE_OF_CONDUCT.md`.
 
 ### Fixed
-- A project with nothing Stowaway can read scored a clean 100. It now has no score.
+- A project with nothing Stowscan can read scored a clean 100. It now has no score.
 - Transitive dependencies in lockfiles were not checked for typosquats.
 - Install hooks were followed only for simple `node file.js` commands. Chained
   commands, `npm run`, other runtimes and relative imports are now followed.
+- Scripts started by other scripts, and helper modules imported by `setup.py`, were
+  not read.
 - npm aliases and swapped lockfile entries went unnoticed.
 - A base64 payload split over several string literals was found only by chance.
 - Code inside comments triggered behavior rules.
-- A malformed URL in a lockfile crashed the scan. It is now reported.
+- A malformed URL in a lockfile crashed the scan. It is now reported. If a parser
+  still fails on a file, the scan goes on and lists that file as not covered.
+- `--exclude ./folder` and `--exclude folder/` excluded nothing.
 - Some crafted files could make pattern matching very slow.
 - Scanning many declared dependencies was slow: 1,000 took about 3.5 seconds and
   now take about 0.13.
@@ -63,7 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The popular-package lists grew from 782 to 28,029 names, built by
   `tools/build_data.py`.
-- The code moved to a `src/` layout. Imports are unchanged.
+- The code moved to a `src/` layout.
 
 ## 0.1.0 - 2026-08-07
 
@@ -96,5 +103,5 @@ Initial public release. Offline software supply-chain integrity scanner for
   and decode-amplification are mitigated.
 - **Zero runtime dependencies** — standard library only, by design.
 
-[Unreleased]: https://github.com/mk12002/Stowaway/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/mk12002/Stowaway/releases/tag/v0.2.0
+[Unreleased]: https://github.com/mk12002/stowscan/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mk12002/stowscan/releases/tag/v0.2.0

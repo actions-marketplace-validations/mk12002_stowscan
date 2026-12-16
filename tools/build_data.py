@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Rebuild the bundled data files. MAINTAINER TOOL: this one uses the network.
 
-    python tools/build_data.py corpus     # src/stowaway/data/popularity/*.txt
-    python tools/build_data.py malware    # src/stowaway/data/malware/*.txt.gz
+    python tools/build_data.py corpus     # src/stowscan/data/popularity/*.txt
+    python tools/build_data.py malware    # src/stowscan/data/malware/*.txt.gz
 
-Nothing in `src/stowaway` imports this file, and scans never need it. Sources:
+Nothing in `src/stowscan` imports this file, and scans never need it. Sources:
 
   npm    npm-high-impact (MIT), packages ordered by downloads
   pypi   hugovk/top-pypi-packages (MIT), top packages by monthly downloads
@@ -32,10 +32,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from stowaway.core.intel import parse_datadog_manifest, write_feed  # noqa: E402
+from stowscan.core.intel import parse_datadog_manifest, write_feed  # noqa: E402
 
-POPULARITY = ROOT / "src" / "stowaway" / "data" / "popularity"
-MALWARE = ROOT / "src" / "stowaway" / "data" / "malware"
+POPULARITY = ROOT / "src" / "stowscan" / "data" / "popularity"
+MALWARE = ROOT / "src" / "stowscan" / "data" / "malware"
 HOLDOUT = ROOT / "benchmarks" / "data"
 CORPUS_SIZE = {"npm": 10_000, "pypi": 10_000, "cargo": 4_000, "go": 4_000}
 HOLDOUT_SIZE = 5_000

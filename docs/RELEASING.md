@@ -2,13 +2,16 @@
 
 ## Once
 
-1. **PyPI.** Add a *pending trusted publisher* at
-   <https://pypi.org/manage/account/publishing/>: project `stowaway-scan`, owner
-   `mk12002`, repository `Stowaway`, workflow `release.yml`, environment `pypi`. No
+1. **Repository name.** Every link here expects `github.com/mk12002/stowscan`. Set the
+   name under Settings → General, before step 2, because PyPI checks it. GitHub
+   redirects links to the earlier name.
+2. **PyPI.** Add a *pending trusted publisher* at
+   <https://pypi.org/manage/account/publishing/>: project `stowscan`, owner
+   `mk12002`, repository `stowscan`, workflow `release.yml`, environment `pypi`. No
    token is stored in the repository.
-2. **GitHub Pages.** Settings → Pages → Source = **GitHub Actions**. Until then the
+3. **GitHub Pages.** Settings → Pages → Source = **GitHub Actions**. Until then the
    `docs` workflow builds the site but cannot publish it.
-3. **Zenodo**, if you want a DOI. Sign in at <https://zenodo.org> with GitHub and
+4. **Zenodo**, if you want a DOI. Sign in at <https://zenodo.org> with GitHub and
    switch the repository on.
 
 ## Each release
@@ -21,8 +24,8 @@
    pytest && ruff check . && mypy
    ```
    If the numbers changed, update the [calibration page](CALIBRATION.md) and the README.
-2. Set the version in `src/stowaway/__init__.py` (the package reads it from there) and
-   in `CITATION.cff`. Update the `Stowaway@v…` and `rev:` examples in the README and
+2. Set the version in `src/stowscan/__init__.py` (the package reads it from there) and
+   in `CITATION.cff`. Update the `uses: …@v…` and `rev:` examples in the README and
    `docs/guide/ci.md`.
 3. Date the version in `CHANGELOG.md`.
 4. Commit, then tag:
@@ -36,7 +39,7 @@ package, publishes it to PyPI and creates the GitHub release.
 
 ## After the first PyPI release
 
-Make `pip install stowaway-scan` the main install line in `README.md` and
+Make `pip install stowscan` the main install line in `README.md` and
 `docs/index.md`, and use it in `demo/requirements.txt`. The GitHub Action can be listed
 in the Marketplace from the release page.
 

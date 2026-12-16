@@ -6,14 +6,14 @@ set -euo pipefail
 py=python3
 command -v "$py" >/dev/null || py=python
 if ! "$py" -I -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
-  echo "::error::Stowaway needs Python 3.11 or newer. Add actions/setup-python before this step."
+  echo "::error::Stowscan needs Python 3.11 or newer. Add actions/setup-python before this step."
   exit 2
 fi
 
 # Run straight from the action's own files: no install, no download.
 # PYTHONSAFEPATH keeps Python from importing modules out of the scanned project.
 export PYTHONSAFEPATH=1 PYTHONPATH="$GITHUB_ACTION_PATH/src"
-out="${RUNNER_TEMP:-/tmp}/stowaway-report"
+out="${RUNNER_TEMP:-/tmp}/stowscan-report"
 rm -rf "$out"
 
 options=(--format "text,markdown,sarif,json" --out "$out")
@@ -36,22 +36,22 @@ else
 fi
 
 code=0
-"$py" -m stowaway "${command[@]}" || code=$?
+"$py" -m stowscan "${command[@]}" || code=$?
 
-report="$out/stowaway-report.md"
+report="$out/stowscan-report.md"
 echo "exit-code=$code" >>"$GITHUB_OUTPUT"
 if [ ! -f "$report" ]; then
   exit "$code"
 fi
 {
-  echo "sarif-file=$out/stowaway-report.sarif"
-  echo "json-file=$out/stowaway-report.json"
+  echo "sarif-file=$out/stowscan-report.sarif"
+  echo "json-file=$out/stowscan-report.json"
   echo "markdown-file=$report"
 } >>"$GITHUB_OUTPUT"
 cat "$report" >>"$GITHUB_STEP_SUMMARY"
 
 if [ "${INPUT_COMMENT:-false}" = "true" ] && [ -n "${PR_NUMBER:-}" ]; then
-  marker='<!-- stowaway-report -->'
+  marker='<!-- stowscan-report -->'
   # GitHub rejects comments over 65,536 characters.
   { echo "$marker"; head -c 60000 "$report"; } >"$out/comment.md"
   previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \

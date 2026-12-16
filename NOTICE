@@ -1,27 +1,27 @@
-Stowaway
-Copyright Stowaway contributors
+Stowscan
+Copyright Stowscan contributors
 Licensed under the Apache License, Version 2.0.
 
 This product includes data derived from the following sources. Each list was
 reduced to package names (and, for the malware feed, versions) and reformatted.
 
-src/stowaway/data/popularity/npm.txt
+src/stowscan/data/popularity/npm.txt
   npm-high-impact (https://github.com/wooorm/npm-high-impact), MIT License,
   Copyright (c) Titus Wormer.
 
-src/stowaway/data/popularity/pypi.txt
+src/stowscan/data/popularity/pypi.txt
   top-pypi-packages (https://github.com/hugovk/top-pypi-packages), MIT License,
   Copyright (c) Hugo van Kemenade.
 
-src/stowaway/data/popularity/cargo.txt
+src/stowscan/data/popularity/cargo.txt
   Names from the public crates.io registry API (https://crates.io).
 
-src/stowaway/data/popularity/go.txt
+src/stowscan/data/popularity/go.txt
   ecosyste.ms packages (https://packages.ecosyste.ms), licensed under
   CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). This file is
   an adaptation and is available under the same license.
 
-src/stowaway/data/malware/npm.txt.gz and pypi.txt.gz
+src/stowscan/data/malware/npm.txt.gz and pypi.txt.gz
   DataDog malicious-software-packages-dataset
   (https://github.com/DataDog/malicious-software-packages-dataset),
   Apache License 2.0, Copyright Datadog, Inc. Package names and versions only;

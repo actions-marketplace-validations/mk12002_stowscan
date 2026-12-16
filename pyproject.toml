@@ -3,14 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# "stowaway" on PyPI is an unrelated project. The command is still `stowaway`.
-name = "stowaway-scan"
+name = "stowscan"
 dynamic = ["version"]
 description = "Is this repository safe to open, install and build? Offline supply-chain scanner for npm, PyPI, Go and Cargo: known malware, typosquats, malicious install hooks, tampered lockfiles, auto-run files."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
-authors = [{ name = "Stowaway contributors" }]
+authors = [{ name = "Stowscan contributors" }]
 keywords = ["security", "supply-chain", "typosquatting", "dependency-confusion", "malware", "sca", "lockfile", "mcp"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -43,25 +42,23 @@ docs = [
 ]
 
 [project.scripts]
-stowaway = "stowaway.cli:main"
-# Same command under the package name, so `uvx stowaway-scan` works.
-stowaway-scan = "stowaway.cli:main"
+stowscan = "stowscan.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/mk12002/Stowaway"
-Repository = "https://github.com/mk12002/Stowaway"
-Issues = "https://github.com/mk12002/Stowaway/issues"
-Changelog = "https://github.com/mk12002/Stowaway/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/mk12002/stowscan"
+Repository = "https://github.com/mk12002/stowscan"
+Issues = "https://github.com/mk12002/stowscan/issues"
+Changelog = "https://github.com/mk12002/stowscan/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["stowaway*"]
+include = ["stowscan*"]
 
 [tool.setuptools.dynamic]
-version = { attr = "stowaway.__version__" }
+version = { attr = "stowscan.__version__" }
 
 [tool.setuptools.package-data]
-stowaway = ["data/popularity/*.txt", "data/malware/*.txt.gz"]
+stowscan = ["data/popularity/*.txt", "data/malware/*.txt.gz"]
 
 [tool.ruff]
 line-length = 100
@@ -74,7 +71,7 @@ ignore = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src/stowaway"]
+files = ["src/stowscan"]
 warn_unused_ignores = true
 disallow_untyped_defs = false
 check_untyped_defs = true

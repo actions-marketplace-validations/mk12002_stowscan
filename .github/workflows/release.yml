@@ -1,6 +1,6 @@
 name: release
 
-# Publishes `stowaway-scan` to PyPI when a version tag is pushed (`git tag v0.2.0`).
+# Publishes `stowscan` to PyPI when a version tag is pushed (`git tag v0.2.0`).
 # Uses PyPI Trusted Publishing (OIDC) — no API token stored in the repo. This
 # requires a one-time setup on PyPI: add a trusted publisher for this repo,
 # workflow `release.yml`, environment `pypi`. Until then, tagging is harmless
@@ -23,7 +23,7 @@ jobs:
           python-version: "3.12"
       - name: The tag must match the package version
         run: |
-          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/stowaway/__init__.py)
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/stowscan/__init__.py)
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match version $version"
             exit 1

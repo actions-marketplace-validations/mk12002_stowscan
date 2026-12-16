@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from stowaway.core.models import Priority
+from stowscan.core.models import Priority
 from tests.helpers import rules, scan_files
 
 CLAUDE = ".claude/settings.json"
@@ -170,8 +170,8 @@ def test_committed_token_is_reported_but_never_copied(tmp_path):
     token = "npm_" + "x" * 36
     r = scan_files(tmp_path, {".npmrc": f"//registry.npmjs.org/:_authToken={token}\n"})
     assert rules(r) == {"R9-TOKEN"}
-    from stowaway.cli import _EMITTERS
-    from stowaway.emitters import text_emitter
+    from stowscan.cli import _EMITTERS
+    from stowscan.emitters import text_emitter
 
     for emit in [*(e for e, _ in _EMITTERS.values()), text_emitter.emit]:
         assert token not in emit(r)

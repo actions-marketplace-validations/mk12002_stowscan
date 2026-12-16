@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use Stowaway as a Python library.
+"""Use Stowscan as a Python library.
 
 Runs a full scan of the bundled inert sample project and inspects the resulting
 `Report` object — the same object the CLI renders. Everything here is offline,
@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
 
 SAMPLE = Path(__file__).parent / "sample_project"
 

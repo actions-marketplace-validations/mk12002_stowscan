@@ -3,8 +3,8 @@ package-lock. These exercise parser paths the main fixtures don't."""
 
 from __future__ import annotations
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
 
 
 def _scan(tmp_path):

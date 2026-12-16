@@ -3,8 +3,8 @@ must degrade gracefully — never crash, never execute anything."""
 
 from __future__ import annotations
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
 
 
 def _scan(tmp_path, internal=()):

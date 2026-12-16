@@ -18,9 +18,9 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from stowaway.core.baseline import apply_baseline, load_baseline, serialize_baseline
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
+from stowscan.core.baseline import apply_baseline, load_baseline, serialize_baseline
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
 
 SAMPLE = Path(__file__).parent / "sample_project"
 
@@ -35,7 +35,7 @@ def main() -> None:
     # 2. A reviewer accepts them: write a baseline suppressing all current
     #    findings. In practice you then edit the placeholder `reason` fields.
     with tempfile.TemporaryDirectory() as td:
-        baseline_path = Path(td) / ".stowaway-baseline.json"
+        baseline_path = Path(td) / ".stowscan-baseline.json"
         baseline_path.write_text(serialize_baseline(first), encoding="utf-8", newline="\n")
         print(f"wrote baseline -> {baseline_path.name}")
 

@@ -1,7 +1,7 @@
 # Coding agents
 
 Coding assistants install packages, and sometimes suggest names that do not exist.
-Attackers watch for those names and register them. Stowaway gives an agent a local,
+Attackers watch for those names and register them. Stowscan gives an agent a local,
 offline way to check first.
 
 ## Connect it
@@ -9,7 +9,7 @@ offline way to check first.
 Claude Code:
 
 ```sh
-claude mcp add stowaway -- stowaway mcp
+claude mcp add stowscan -- stowscan mcp
 ```
 
 Clients configured with JSON:
@@ -17,7 +17,7 @@ Clients configured with JSON:
 ```json
 {
   "mcpServers": {
-    "stowaway": { "command": "stowaway", "args": ["mcp"] }
+    "stowscan": { "command": "stowscan", "args": ["mcp"] }
   }
 }
 ```
@@ -34,7 +34,7 @@ Agents do not always call a tool unprompted. One line in your `CLAUDE.md` or
 `AGENTS.md` helps:
 
 ```text
-Before adding or installing a dependency, call Stowaway's check_package tool.
+Before adding or installing a dependency, call Stowscan's check_package tool.
 Stop and ask if the result is anything but "known".
 ```
 
@@ -54,7 +54,7 @@ Some malware needs no package at all. It commits a `.claude/settings.json` hook 
 before you open it:
 
 ```sh
-git clone https://example.com/unfamiliar/repo && stowaway scan repo
+git clone https://example.com/unfamiliar/repo && stowscan scan repo
 ```
 
 The [R7 rules](../rules.md#r7) cover these files for Claude Code, Gemini CLI,

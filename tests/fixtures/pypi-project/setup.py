@@ -1,6 +1,6 @@
 # INERT TEST FIXTURE — benign mimic of a malicious setup.py.
 #
-# This file makes Stowaway's B1 (network), B2 (env-harvest), B4 (obfuscation),
+# This file makes Stowscan's B1 (network), B2 (env-harvest), B4 (obfuscation),
 # and R3-CMD (custom install command) detectors fire. It performs NO real
 # network I/O, reads NO real secrets, and decodes NO real payload: the base64
 # blob below decodes to the ASCII string "HARMLESS FIXTURE" and is never

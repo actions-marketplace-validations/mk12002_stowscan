@@ -40,10 +40,10 @@ venv/
 env/
 ENV/
 
-# Stowaway scan output (never commit generated reports)
-stowaway-report/
-stowaway-report.*
-.stowaway-baseline.json
+# Stowscan scan output (never commit generated reports)
+stowscan-report/
+stowscan-report.*
+.stowscan-baseline.json
 ci-report/
 ci-clean/
 /out/
@@ -63,4 +63,4 @@ docs/blog/
 docs/images/blog
 
 # Local engineering handbook (learning material, not shipped)
-stowaway_breakdown/
+stowscan_breakdown/

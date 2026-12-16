@@ -1,6 +1,6 @@
 """The inertness guard: the repository polices its own safety.
 
-Stowaway detects malware; the repo must NEVER contain functional malware. This
+Stowscan detects malware; the repo must NEVER contain functional malware. This
 test scans every fixture file and asserts that its "malicious" patterns are
 inert mimics — no functional network requests, no functional credential reads,
 no executable payloads. If someone adds a fixture with a real payload, this

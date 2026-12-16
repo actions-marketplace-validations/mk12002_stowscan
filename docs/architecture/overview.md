@@ -1,6 +1,6 @@
 # Architecture overview
 
-Stowaway is a **layered, one-pass pipeline shaped like an hourglass**. This page
+Stowscan is a **layered, one-pass pipeline shaped like an hourglass**. This page
 is the map: the layers, the strict dependency direction, the six-stage pass, and
 the end-to-end journey of a single finding. The pages that follow zoom into each
 box.
@@ -8,14 +8,15 @@ box.
 ## The package layout
 
 ```
-src/stowaway/
+src/stowscan/
 ├── core/                 # depends on nothing internal, except the engine
 │   ├── models.py         # shared data types
 │   ├── risk.py           # findings -> priority and score
 │   ├── corpus.py         # popular names and name matching
 │   ├── intel.py          # known-malicious names, read from local files
+│   ├── versions.py       # does a version fall in a declared range
 │   ├── baseline.py       # accepted findings
-│   ├── config.py         # stowaway.toml
+│   ├── config.py         # stowscan.toml
 │   └── engine.py         # discover -> collect -> scan
 ├── ecosystems/           # file formats -> ScanContext
 │   ├── base.py           # the Ecosystem interface and the safe-read helpers
@@ -60,7 +61,7 @@ no manifests in existence**. That is the layering paying for itself.
 Orchestration inherently means "know about all the pieces," so `core/engine.py`
 is the single component allowed to import upward into `ecosystems` and `rules`.
 It does so **inside the `scan()` function**, not at module top level — which keeps
-`import stowaway.core.models` free of heavy transitive imports and keeps the
+`import stowscan.core.models` free of heavy transitive imports and keeps the
 truth-table tests fast and isolated. A controlled, localized exception, not a
 hole in the principle.
 
@@ -127,10 +128,10 @@ detection logic lives at the **bottom** (the rules), operating only on the narro
 waist. A rule does not know or care whether a `PackageRef` came from
 `package.json` or `Cargo.toml`.
 
-This is why Stowaway supports **N ecosystems and M rules with roughly N + M code,
+This is why Stowscan supports **N ecosystems and M rules with roughly N + M code,
 not N × M**. Add an ecosystem → R1 to R6 work on it at once, where
 they apply. Add a rule → it works on every ecosystem at once. When you
-extend Stowaway you are almost always adding to the top or the bottom — never
+extend Stowscan you are almost always adding to the top or the bottom — never
 widening the waist.
 
 ### The cost of the hourglass

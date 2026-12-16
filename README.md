@@ -1,21 +1,21 @@
-# Stowaway
+# Stowscan
 
 **Is this repository safe to open, install and build?**
 
-Stowaway scans a project for supply-chain attacks that have no CVE: known-malicious
+Stowscan scans a project for supply-chain attacks that have no CVE: known-malicious
 packages, typosquats, dependency confusion, malicious install scripts, tampered
 lockfiles, and files that run code the moment you open the folder. It covers
 **npm, PyPI, Go and Cargo**.
 
 <p>
-  <a href="https://github.com/mk12002/Stowaway/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mk12002/Stowaway/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/mk12002/stowscan/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mk12002/stowscan/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
   <img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20deps-0-brightgreen">
   <img alt="Network during a scan: none" src="https://img.shields.io/badge/network%20during%20scan-none-brightgreen">
 </p>
 
-![Terminal output of a scan that stops a build](https://raw.githubusercontent.com/mk12002/Stowaway/main/docs/images/terminal.svg)
+![Terminal output of a scan that stops a build](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/terminal.svg)
 
 - **Offline.** A scan never uses the network, so it works in air-gapped CI and
   sends nothing about your project anywhere.
@@ -28,21 +28,21 @@ lockfiles, and files that run code the moment you open the folder. It covers
 Python 3.11 or newer.
 
 ```sh
-pip install git+https://github.com/mk12002/Stowaway
+pip install git+https://github.com/mk12002/stowscan
 ```
 
-Once 0.2.0 is on PyPI, `pip install stowaway-scan` or `uvx stowaway-scan scan`
-will work too. The package is called **`stowaway-scan`** and the command is
-`stowaway`. The package named `stowaway` on PyPI is an unrelated project.
+Once 0.2.0 is on PyPI, `pip install stowscan` will work, and so will `uvx stowscan`
+without installing anything.
 
 ## Use it
 
 ```sh
-stowaway scan                         # scan this folder
-stowaway diff origin/main             # only what this branch introduces
-stowaway check npm lodash expresz     # judge names before you install them
-stowaway explain R4-MISMATCH          # what a rule means, and when it is wrong
-stowaway update                       # fetch newer malware data (the only online command)
+stowscan                              # scan this folder
+stowscan path/to/project              # scan another one
+stowscan diff origin/main             # only what this branch introduces
+stowscan check npm lodash expresz     # judge names before you install them
+stowscan explain R4-MISMATCH          # what a rule means, and when it is wrong
+stowscan update                       # fetch newer malware data (the only online command)
 ```
 
 ### In pull requests
@@ -53,11 +53,11 @@ permissions:
   contents: read
   pull-requests: write        # only for the comment
 jobs:
-  stowaway:
+  stowscan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: mk12002/Stowaway@v0.2.0
+      - uses: mk12002/stowscan@v0.2.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
           fail-on: P1
@@ -71,12 +71,12 @@ other CI systems.
 ### With a coding agent
 
 Assistants sometimes suggest packages that do not exist, and attackers register
-those names. `stowaway mcp` is a local
+those names. `stowscan mcp` is a local
 [Model Context Protocol](https://modelcontextprotocol.io) server that lets an
 agent check a name before installing it:
 
 ```sh
-claude mcp add stowaway -- stowaway mcp
+claude mcp add stowscan -- stowscan mcp
 ```
 
 Setup for other clients is in [Coding agents](docs/guide/agents.md).
@@ -134,15 +134,15 @@ The same options work for `scan` and `diff`.
 | Option | Effect |
 |---|---|
 | `--format LIST` | Any of `text` (default), `json`, `html`, `sarif`, `markdown`, or `all` |
-| `--out DIR` | Where files go (default `./stowaway-report`); `-` prints one format |
+| `--out DIR` | Where files go (default `./stowscan-report`); `-` prints one format |
 | `--fail-on P0..P3` | Exit 1 at or above this priority |
 | `--require-complete` | Exit 1 if anything could not be read |
 | `--baseline FILE` | Hide findings you have reviewed and accepted |
-| `--config FILE` | Read settings from a [`stowaway.toml`](examples/stowaway.toml) |
+| `--config FILE` | Read settings from a [`stowscan.toml`](examples/stowscan.toml) |
 | `--internal-prefix PREFIX` | Your private package names; repeatable |
 | `--trusted-registry HOST` | Your private registry or mirror; repeatable |
 | `--exclude GLOB` | Skip files or folders; repeatable |
-| `--ignore-rule RULE` | Drop one rule; repeatable |
+| `--ignore-rule RULE` | Drop one rule (`R4-HASH`) or a whole family (`R4`); repeatable |
 | `--ecosystems LIST` | Subset of `npm,pypi,go,cargo,repo` |
 | `--corpus DIR` | Your own popular-package lists |
 | `--quiet`, `-v` | Less or more output |
@@ -176,7 +176,7 @@ not the same thing.
 - It does not look for CVEs. Use it next to `npm audit`, `pip-audit` or
   OSV-Scanner.
 - Install scripts are read only from `node_modules`. To check dependencies before
-  they run, use `npm ci --ignore-scripts`, then `stowaway scan`.
+  they run, use `npm ci --ignore-scripts`, then `stowscan scan`.
 - RubyGems, Maven, Gradle, NuGet, Composer and others are detected and listed as
   not covered.
 
@@ -186,8 +186,8 @@ others, including when to prefer them.
 ## Use it from Python
 
 ```python
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
 
 report = scan("path/to/project", load_corpus(internal_prefixes=("@mycorp/",)))
 print(report.coverage, report.project_score, report.priority_counts())
@@ -219,5 +219,5 @@ and [a test](tests/test_inertness_guard.py) enforces that.
 ## License
 
 Apache-2.0, see [LICENSE](LICENSE). The bundled package lists come from other
-projects and one is under CC BY-SA 4.0; see [NOTICE](NOTICE). To cite Stowaway, use
+projects and one is under CC BY-SA 4.0; see [NOTICE](NOTICE). To cite Stowscan, use
 [CITATION.cff](CITATION.cff).

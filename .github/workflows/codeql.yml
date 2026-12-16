@@ -1,6 +1,6 @@
 name: codeql
 
-# Static security analysis of Stowaway's own code. Stowaway parses untrusted
+# Static security analysis of Stowscan's own code. Stowscan parses untrusted
 # input, so its own hygiene matters as much as its detections (see SECURITY.md).
 
 on:

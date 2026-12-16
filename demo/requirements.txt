@@ -1,7 +1,7 @@
 # Hugging Face Space / local demo dependencies.
 #
-# Gradio is a DEMO-ONLY dependency — the Stowaway scanner itself has zero runtime
-# dependencies. Until `stowaway-scan` is on PyPI, install it straight from GitHub;
-# after publishing, replace the git URL with `stowaway-scan>=0.2`.
+# Gradio is a DEMO-ONLY dependency — the Stowscan package itself has zero runtime
+# dependencies. Until `stowscan` is on PyPI, install it straight from GitHub;
+# after publishing, replace the git URL with `stowscan>=0.2`.
 gradio>=4.44
-stowaway-scan @ git+https://github.com/mk12002/Stowaway.git
+stowscan @ git+https://github.com/mk12002/stowscan.git

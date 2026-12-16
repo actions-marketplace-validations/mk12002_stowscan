@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from stowaway.core.models import (
+from stowscan.core.models import (
     Confidence,
     Evidence,
     Finding,
@@ -13,7 +13,7 @@ from stowaway.core.models import (
     Priority,
     Severity,
 )
-from stowaway.core.risk import SCORE_FORMULA, assess, project_score
+from stowscan.core.risk import SCORE_FORMULA, assess, project_score
 
 
 def pkg(name: str = "p") -> PackageRef:

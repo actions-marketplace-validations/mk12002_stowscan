@@ -15,9 +15,9 @@ from pathlib import Path
 
 import pytest
 
-import stowaway
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
+import stowscan
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
 from tests.conftest import FIXTURES
 
 
@@ -53,7 +53,7 @@ def _imports(path: Path) -> set[str]:
 
 
 def test_only_update_can_reach_the_network():
-    package = Path(stowaway.__file__).parent
+    package = Path(stowscan.__file__).parent
     for path in package.rglob("*.py"):
         imported = _imports(path)
         networked = {n for n in imported if n in _NETWORK_MODULES or n.split(".")[0] in _NETWORK_MODULES}
@@ -62,14 +62,14 @@ def test_only_update_can_reach_the_network():
             continue
         assert not networked, f"{path.name} imports {networked}"
         if path.name != "cli.py":
-            assert "stowaway.update" not in imported, f"{path.name} imports the updater"
+            assert "stowscan.update" not in imported, f"{path.name} imports the updater"
 
 
 def test_scan_does_not_load_the_updater():
     code = (
-        "import sys; from stowaway.cli import main; "
+        "import sys; from stowscan.cli import main; "
         f"main(['scan', {str(FIXTURES / 'npm-project')!r}, '--quiet']); "
-        "sys.exit('stowaway.update' in sys.modules)"
+        "sys.exit('stowscan.update' in sys.modules)"
     )
-    env = {**os.environ, "PYTHONPATH": str(Path(stowaway.__file__).parents[1])}
+    env = {**os.environ, "PYTHONPATH": str(Path(stowscan.__file__).parents[1])}
     assert subprocess.run([sys.executable, "-c", code], env=env, check=False).returncode == 0

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Keep Stowaway's design constraints in mind: it is **offline** (no network
+        Keep Stowscan's design constraints in mind: it is **offline** (no network
         at scan time), **static** (never executes scanned code), and has **zero
         runtime dependencies**. Proposals that require network access or a new
         runtime dependency need a strong justification and may be out of scope.

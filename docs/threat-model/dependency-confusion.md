@@ -14,12 +14,12 @@ publicly and wait for a build to pull their code instead of yours.
 It works because **the name is the only key**, and a private name is not
 automatically reserved on the public registry.
 
-## What Stowaway looks for
+## What Stowscan looks for
 
 R2 needs to know which names are *yours*, so you tell it:
 
 ```sh
-stowaway scan . --internal-prefix mycorp- --internal-prefix @mycorp/
+stowscan scan . --internal-prefix mycorp- --internal-prefix @mycorp/
 ```
 
 Then R2 flags:
@@ -54,6 +54,6 @@ Without `--internal-prefix`, R2 cannot know which names are internal. It only re
 names with words such as `internal` or `corp`, at low confidence. The
 network-dependent half of this problem (actually querying the public registry to
 confirm the name is *currently* registered) is **out of scope by design**:
-Stowaway is offline. It tells you the *exposure* exists; confirming live
+Stowscan is offline. It tells you the *exposure* exists; confirming live
 registration is a job for a networked step. See
 [how it compares](../COMPARISON.md).

@@ -1,6 +1,6 @@
 // INERT TEST FIXTURE — benign mimic of an install-time exfiltration hook.
 //
-// This file exists to make Stowaway's B1 (network), B2 (env-harvest), and B5
+// This file exists to make Stowscan's B1 (network), B2 (env-harvest), and B5
 // (decoded-payload magic byte) detectors fire. B1+B2 together escalate to
 // CRITICAL. It performs NO real network I/O, reads NO real secrets, and drops
 // NO real binary: the "network" line prints a string, the "environment" line

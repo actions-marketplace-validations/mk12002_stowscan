@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
-from stowaway.core.models import Report
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
+from stowscan.core.models import Report
 
 
 def project(root: Path, files: dict[str, object]) -> Path:

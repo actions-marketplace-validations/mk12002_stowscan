@@ -6,7 +6,7 @@ version 0.2.0 in December 2026, with the limits of each measurement.
 ## Package names
 
 `tools/build_data.py` takes the most popular packages from public rankings. The top
-of each list ships with Stowaway. The next 1,000 to 5,000 names are kept aside in
+of each list ships with Stowscan. The next 1,000 to 5,000 names are kept aside in
 `benchmarks/data/`: real, popular packages the matcher has never seen. Each one that
 gets flagged is a false alarm.
 
@@ -61,7 +61,7 @@ python benchmarks/run_calibration.py path/to/project another/project
 
 ## What this does not show
 
-How much real malware Stowaway catches. The test suite proves that each rule fires on
+How much real malware Stowscan catches. The test suite proves that each rule fires on
 harmless imitations of known attacks. That shows the rules work as designed, not how
 they do against an attacker who adapts. Measuring that needs a public set of real
 malicious packages and a comparison with other tools, which has not been done.
@@ -69,5 +69,5 @@ malicious packages and a comparison with other tools, which has not been done.
 ## Report a false alarm
 
 Please open a
-[false positive report](https://github.com/mk12002/Stowaway/issues/new/choose). They
+[false positive report](https://github.com/mk12002/stowscan/issues/new/choose). They
 are treated as bugs.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from stowaway.emitters import html_emitter, json_emitter, sarif_emitter
+from stowscan.emitters import html_emitter, json_emitter, sarif_emitter
 from tests.conftest import run_scan
 
 
@@ -14,7 +14,7 @@ def _report():
 
 def test_json_is_valid_and_has_fields():
     data = json.loads(json_emitter.emit(_report()))
-    assert data["tool"]["name"] == "stowaway"
+    assert data["tool"]["name"] == "stowscan"
     assert "project_score" in data
     assert "findings" in data and data["findings"]
     assert data["summary"]["priority_counts"]["P0"] >= 1
@@ -30,7 +30,7 @@ def test_sarif_is_valid_211():
     data = json.loads(sarif_emitter.emit(_report()))
     assert data["version"] == "2.1.0"
     run = data["runs"][0]
-    assert run["tool"]["driver"]["name"] == "stowaway"
+    assert run["tool"]["driver"]["name"] == "stowscan"
     assert run["tool"]["driver"]["rules"]  # one descriptor per rule
     assert run["results"]  # one result per finding
     # every result references a valid rule index
@@ -41,7 +41,7 @@ def test_sarif_is_valid_211():
             assert 0 <= res["ruleIndex"] < n_rules
         assert res["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
         # partialFingerprints enable GitHub code-scanning dedup across runs.
-        assert res["partialFingerprints"]["stowawayFingerprint/v1"]
+        assert res["partialFingerprints"]["stowscanFingerprint/v1"]
 
 
 def test_sarif_deterministic_across_runs():

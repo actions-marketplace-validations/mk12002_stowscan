@@ -4,7 +4,7 @@ The risk model (`core/risk.py`) turns a package's raw findings into one
 **priority** (P0–P3) and folds all priorities into a **project score** (0–100).
 This is where calibration lives — *calibration is the product*. The complete
 `(rule combination → expected priority)` truth table is
-[`tests/test_risk.py`](https://github.com/mk12002/Stowaway/blob/main/tests/test_risk.py),
+[`tests/test_risk.py`](https://github.com/mk12002/stowscan/blob/main/tests/test_risk.py),
 and it is the **specification** for this module: the code serves the table, not
 the other way round.
 

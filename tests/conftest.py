@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
-from stowaway.core.models import Report
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
+from stowscan.core.models import Report
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -14,7 +14,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 @pytest.fixture(autouse=True)
 def _no_user_feeds(tmp_path_factory, monkeypatch):
     """Feeds a developer downloaded must not change test results."""
-    monkeypatch.setenv("STOWAWAY_DATA_DIR", str(tmp_path_factory.mktemp("data")))
+    monkeypatch.setenv("STOWSCAN_DATA_DIR", str(tmp_path_factory.mktemp("data")))
 
 
 @pytest.fixture()

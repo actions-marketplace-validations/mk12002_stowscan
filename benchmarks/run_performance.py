@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible performance harness for Stowaway.
+"""Reproducible performance harness for Stowscan.
 
 Times a few representative workloads and prints a table. All inputs are either
 the bundled fixtures/sample or synthetic manifests built in a temp directory —
@@ -19,8 +19,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -94,7 +94,7 @@ def main() -> None:
 
     corpus_size = sum(len(corpus.names(e)) for e in ("npm", "pypi", "go", "cargo"))
 
-    print(f"\nStowaway performance — Python {platform.python_version()} "
+    print(f"\nStowscan performance — Python {platform.python_version()} "
           f"on {platform.system()} ({platform.machine()})\n")
     width = max(len(r[0]) for r in rows)
     for label, value in rows:

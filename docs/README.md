@@ -11,9 +11,9 @@ Start with the [project README](../README.md).
 | [rules.md](rules.md) | Every rule and when it is wrong |
 | [CALIBRATION.md](CALIBRATION.md) | Measured false alarms and their limits |
 | [COMPARISON.md](COMPARISON.md) | Other tools and when to prefer them |
-| [THREAT_MODEL.md](THREAT_MODEL.md) | How Stowaway protects itself |
+| [THREAT_MODEL.md](THREAT_MODEL.md) | How Stowscan protects itself |
 | [architecture/](architecture/overview.md) | How the code is organized |
-| [CONTRIBUTING.md](CONTRIBUTING.md), [RELEASING.md](RELEASING.md) | Working on Stowaway |
+| [CONTRIBUTING.md](CONTRIBUTING.md), [RELEASING.md](RELEASING.md) | Working on Stowscan |
 | [VISION.md](VISION.md) | Goals and what is out of scope |
 
 `planning/` holds the original build plan from before version 0.1. It is history and

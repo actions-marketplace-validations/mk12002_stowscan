@@ -1,4 +1,4 @@
-name: Stowaway supply-chain scan
+name: Stowscan supply-chain scan
 description: Find typosquats, known malware, malicious install scripts, tampered lockfiles and files that run by themselves. Offline, no execution.
 branding:
   icon: package
@@ -17,7 +17,7 @@ inputs:
     description: Fail the job at or above this priority (P0, P1, P2, P3). Empty never fails.
     default: "P1"
   config:
-    description: Path to a stowaway.toml. A pull request can edit a file it contains, so prefer args for a public repository.
+    description: Path to a stowscan.toml. A pull request can edit a file it contains, so prefer args for a public repository.
     default: ""
   args:
     description: Extra command-line options, one per line (for example --internal-prefix=acme-)

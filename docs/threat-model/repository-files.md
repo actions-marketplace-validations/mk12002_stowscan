@@ -12,7 +12,7 @@ it.
 
 ## R7: runs or steers when opened
 
-Stowaway reads the files that editors and coding agents obey:
+Stowscan reads the files that editors and coding agents obey:
 
 | File | What it can do |
 |---|---|
@@ -23,7 +23,7 @@ Stowaway reads the files that editors and coding agents obey:
 | `CLAUDE.md`, `AGENTS.md`, `.cursorrules` and similar | Give an agent instructions, sometimes in invisible characters |
 | `.envrc`, `.husky/*` | Run on entering the folder or on commit |
 
-An auto-run command alone is P2, because many teams use them on purpose. Stowaway then
+An auto-run command alone is P2, because many teams use them on purpose. Stowscan then
 follows the command into the scripts it starts and applies the same
 [behavior checks](install-hooks.md) as for install hooks. A session hook whose script
 uses the network and reads every environment variable is P0.

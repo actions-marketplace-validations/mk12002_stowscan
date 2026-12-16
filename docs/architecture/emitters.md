@@ -19,7 +19,7 @@ carries:
 Plus `schema_version` (2), the per-package `assessments`, the `project_score`, the
 `score_formula` string, `coverage` (a `status` of `complete`, `partial` or `none`, and
 the list of `gaps`), counts in `summary`, `ecosystems_scanned` and any `warnings`.
-`project_score` is `null` when coverage is `none`. A `stowaway diff` report adds
+`project_score` is `null` when coverage is `none`. A `stowscan diff` report adds
 `changes`.
 
 ## Text and Markdown

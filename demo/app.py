@@ -1,10 +1,10 @@
-"""Stowaway — interactive demo (Hugging Face Space / Gradio).
+"""Stowscan — interactive demo (Hugging Face Space / Gradio).
 
-Paste or upload a manifest/lockfile and Stowaway scans it **offline** and
+Paste or upload a manifest/lockfile and Stowscan scans it **offline** and
 statically (the file is written to a temp dir and parsed — never executed) and
 returns a summary, a findings table, and downloadable JSON/HTML/SARIF reports.
 
-This demo wraps the real `stowaway` package; the scanning core has zero runtime
+This demo wraps the real `stowscan` package; the scanning core has zero runtime
 dependencies. Gradio is a demo-only dependency and lives here, not in the tool.
 
 Run locally:   pip install -r requirements.txt && python app.py
@@ -18,12 +18,12 @@ from pathlib import Path
 
 import gradio as gr
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
-from stowaway.emitters import html_emitter, json_emitter, sarif_emitter
-from stowaway.emitters.text_emitter import headline
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
+from stowscan.emitters import html_emitter, json_emitter, sarif_emitter
+from stowscan.emitters.text_emitter import headline
 
-# Filenames Stowaway knows how to parse (the walker's allow-list).
+# Filenames Stowscan knows how to parse (the walker's allow-list).
 KNOWN_NAMES = [
     "package.json",
     "package-lock.json",
@@ -63,14 +63,14 @@ def run_scan(filename: str, content: str, prefixes: str):
     json_path, html_path, sarif_path)."""
     if filename not in KNOWN_NAMES:
         msg = (
-            f"**Unsupported filename `{filename}`.** Stowaway only parses: "
+            f"**Unsupported filename `{filename}`.** Stowscan only parses: "
             + ", ".join(f"`{n}`" for n in KNOWN_NAMES)
         )
         return msg, [], "", None, None, None
     if not content.strip():
         return "**Paste some manifest content, or pick the sample.**", [], "", None, None, None
 
-    workdir = Path(tempfile.mkdtemp(prefix="stowaway-demo-"))
+    workdir = Path(tempfile.mkdtemp(prefix="stowscan-demo-"))
     (workdir / filename).write_text(content, encoding="utf-8")
 
     internal = tuple(p.strip() for p in prefixes.split(",") if p.strip())
@@ -101,9 +101,9 @@ def run_scan(filename: str, content: str, prefixes: str):
     ]
 
     # Write the three reports to temp files for download.
-    json_path = workdir / "stowaway-report.json"
-    html_path = workdir / "stowaway-report.html"
-    sarif_path = workdir / "stowaway-report.sarif"
+    json_path = workdir / "stowscan-report.json"
+    html_path = workdir / "stowscan-report.html"
+    sarif_path = workdir / "stowscan-report.sarif"
     json_path.write_text(json_emitter.emit(report), encoding="utf-8", newline="\n")
     html_doc = html_emitter.emit(report)
     html_path.write_text(html_doc, encoding="utf-8", newline="\n")
@@ -129,15 +129,15 @@ def _on_scan(uploaded, pasted, filename, prefixes):
     return run_scan(filename, content, prefixes)
 
 
-with gr.Blocks(title="Stowaway — supply-chain scanner") as demo:
+with gr.Blocks(title="Stowscan — supply-chain scanner") as demo:
     gr.Markdown(
-        "# 📦 Stowaway\n"
+        "# 📦 Stowscan\n"
         "Offline, static supply-chain integrity scanner — known malware, typosquats, "
         "dependency confusion, malicious install-time behavior, and lockfile tampering across "
         "**npm, PyPI, Go, and Cargo**. Paste or upload a manifest below. Nothing "
         "you submit is executed or sent anywhere; it is parsed statically in a "
         "temp directory.\n\n"
-        "[Source & docs → github.com/mk12002/Stowaway](https://github.com/mk12002/Stowaway)"
+        "[Source & docs → github.com/mk12002/stowscan](https://github.com/mk12002/stowscan)"
     )
     with gr.Row():
         with gr.Column():
@@ -145,7 +145,7 @@ with gr.Blocks(title="Stowaway — supply-chain scanner") as demo:
             paste = gr.Code(label="…or paste content", value=SAMPLE, language="json")
             fname = gr.Dropdown(
                 KNOWN_NAMES, value="package.json",
-                label="Filename (how Stowaway should interpret pasted content)",
+                label="Filename (how Stowscan should interpret pasted content)",
             )
             prefixes = gr.Textbox(
                 label="Internal namespace prefixes (optional, comma-separated)",

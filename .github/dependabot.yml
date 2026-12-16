@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Stowaway has ZERO runtime dependencies by design, so there is nothing for
+  # Stowscan has ZERO runtime dependencies by design, so there is nothing for
   # Dependabot to bump in the pip ecosystem's runtime set. These entries keep
   # the *development* toolchain (in pyproject's dev/docs extras) and the CI
   # actions current — the only moving third-party parts in the repo.

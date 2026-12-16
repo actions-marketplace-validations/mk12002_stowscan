@@ -33,12 +33,12 @@ jobs:
       - name: Type-check
         run: mypy
       - name: Test
-        run: pytest --cov=stowaway --cov-report=term-missing
+        run: pytest --cov=stowscan --cov-branch --cov-report=term-missing --cov-fail-under=90
       - name: The CRITICAL npm fixture must trip the P0 gate
         run: |
           # Any exit code other than 1 is a failure.
           rc=0
-          stowaway scan tests/fixtures/npm-project --internal-prefix mycorp- \
+          stowscan scan tests/fixtures/npm-project --internal-prefix mycorp- \
             --format sarif --out ci-report --fail-on P0 --quiet || rc=$?
           if [ "$rc" -ne 1 ]; then
             echo "ERROR: expected exit 1 from the P0 gate, got $rc"
@@ -46,7 +46,7 @@ jobs:
           fi
       - name: The clean fixture must pass the gate
         run: |
-          stowaway scan tests/fixtures/clean-project \
+          stowscan scan tests/fixtures/clean-project \
             --format json --out ci-clean --fail-on P0 --quiet
 
   action:
@@ -82,9 +82,9 @@ jobs:
           python -m venv /tmp/venv
           /tmp/venv/bin/pip install dist/*.whl
           cd /tmp
-          /tmp/venv/bin/stowaway version
-          /tmp/venv/bin/stowaway check npm express
-          ! /tmp/venv/bin/stowaway-scan check npm expresz
+          /tmp/venv/bin/stowscan version
+          /tmp/venv/bin/stowscan check npm express
+          ! /tmp/venv/bin/stowscan check npm expresz
       - uses: actions/upload-artifact@v4
         with:
           name: distributions

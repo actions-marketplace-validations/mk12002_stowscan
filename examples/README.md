@@ -1,6 +1,6 @@
 # Examples
 
-Runnable, self-contained examples of using Stowaway — both as a **CLI** and as a
+Runnable, self-contained examples of using Stowscan — both as a **CLI** and as a
 **Python library**. Every script scans [`sample_project/`](sample_project/), an
 **inert** sample that declares a typosquat (`expresz`, one edit from `express`)
 and an internal-namespace package (`@acme/telemetry`). It contains **no
@@ -32,20 +32,20 @@ python examples/emit_reports.py ./out
 
 ```sh
 # Readable report in the terminal
-stowaway scan examples/sample_project --internal-prefix @acme/
+stowscan scan examples/sample_project --internal-prefix @acme/
 
 # All formats, CI gate on P0 (exits 1 on this sample)
-stowaway scan examples/sample_project --internal-prefix @acme/ \
+stowscan scan examples/sample_project --internal-prefix @acme/ \
     --format all --out ./out --fail-on P0
 
 # What a rule means and when it is wrong
-stowaway explain R1
+stowscan explain R1
 
 # Judge names before installing them (exits 1)
-stowaway check npm express expresz
+stowscan check npm express expresz
 ```
 
-[`stowaway.toml`](stowaway.toml) is a commented settings file to copy from.
+[`stowscan.toml`](stowscan.toml) is a commented settings file to copy from.
 
 Expected on the sample: **R1** typosquat on `expresz` and **R2** dependency
 confusion on `@acme/telemetry` — score 45/100, one P0 and one P1.

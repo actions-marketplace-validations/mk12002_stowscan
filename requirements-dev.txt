@@ -1,4 +1,4 @@
-# Development environment for Stowaway.
+# Development environment for Stowscan.
 #
 #     pip install -r requirements-dev.txt
 #

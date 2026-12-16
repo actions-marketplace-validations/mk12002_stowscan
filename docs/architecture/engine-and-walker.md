@@ -22,11 +22,11 @@ def scan(root, corpus, ecosystems=None, generated_at=None, *, intel=None,
 5. Add the gaps: unsupported ecosystems, scripts that could not be read, limits hit.
 6. `apply_risk_model(report)`, then `report.finalize()` for a stable sort.
 
-`stowaway diff` (`diff.py`) reuses `discover`, `collect` and `scan` on two versions of
+`stowscan diff` (`diff.py`) reuses `discover`, `collect` and `scan` on two versions of
 a project and compares the results.
 
 Progress goes to the standard `logging` module. The library never configures a
-handler, so `import stowaway` stays silent.
+handler, so `import stowscan` stays silent.
 
 ## The walker
 

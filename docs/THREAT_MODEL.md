@@ -1,18 +1,18 @@
-# Stowaway Threat Model
+# Stowscan Threat Model
 
-Stowaway is a security tool that reads untrusted input: dependency manifests,
+Stowscan is a security tool that reads untrusted input: dependency manifests,
 lockfiles, and install-time source code that may have been written by an
 attacker. A scanner that can be compromised by the thing it scans is worse than
-no scanner. This document states Stowaway's own security stance.
+no scanner. This document states Stowscan's own security stance.
 
-## What Stowaway consumes
+## What Stowscan consumes
 
 - Package manifests and lockfiles of npm, PyPI, Go and Cargo.
 - Code that runs by itself: npm lifecycle hooks and the files they load, `setup.py`,
   `build.rs`, `.pth` files, for the project and for installed packages.
 - Repository files that tools obey: editor tasks, agent settings and instructions, MCP
   configuration, dev containers, GitHub workflows and package-manager settings.
-- With `stowaway diff`, objects from the project's git history.
+- With `stowscan diff`, objects from the project's git history.
 
 All of this is treated as **hostile input**.
 
@@ -20,7 +20,7 @@ All of this is treated as **hostile input**.
 
 ### 1. It never executes scanned code
 
-Analysis is purely static. Stowaway parses source; it never imports, evals,
+Analysis is purely static. Stowscan parses source; it never imports, evals,
 runs, or otherwise executes any scanned file.
 
 - `setup.py` is analyzed with Python's `ast` module (parse to a syntax tree),
@@ -33,7 +33,7 @@ runs, or otherwise executes any scanned file.
 - There is no sandbox because there is nothing to sandbox: nothing is run.
 
 This is the single most important property. Parsing untrusted code that you
-then execute would make Stowaway itself the vulnerability.
+then execute would make Stowscan itself the vulnerability.
 
 ### 2. It never touches the network during a scan
 
@@ -43,7 +43,7 @@ package, and so does the list of known-malicious names. `tests/test_offline_guar
 scans every fixture with sockets disabled. It also checks that `update.py` is the only
 module that imports networking, and that a scan never loads it.
 
-`stowaway update` is the one exception, and runs only when you type it. It sends plain
+`stowscan update` is the one exception, and runs only when you type it. It sends plain
 HTTPS requests to GitHub or Google Cloud Storage, with nothing about you or your
 project. A failed or damaged download leaves the previous data in place.
 
@@ -53,7 +53,7 @@ the network and is **out of scope**.
 ### 3. It degrades gracefully on malformed input
 
 Tampering sometimes looks like corruption, and a scanner that crashes on a bad
-file can be silenced by feeding it one. Stowaway:
+file can be silenced by feeding it one. Stowscan:
 
 - caps file sizes (`MAX_FILE_BYTES`, default 20 MiB) and truncates install
   scripts for analysis (`MAX_SCRIPT_BYTES`, 1 MiB);
@@ -79,7 +79,7 @@ This defeats two arbitrary-file-read vectors on untrusted input:
 
 - **Path traversal via install hooks.** An npm hook like
   `postinstall: "node ../../etc/secret.js"` names an attacker-controlled path.
-  Without confinement, Stowaway would read that out-of-tree file and copy its
+  Without confinement, Stowscan would read that out-of-tree file and copy its
   contents into the report. The invoked path is confined to the scan root
   before the filesystem is touched; an escaping path is refused with a warning,
   never read.
@@ -92,21 +92,21 @@ Because both the candidate and the root are fully resolved, a scan root that is
 ### The project cannot influence its own verdict
 
 - Its `.gitignore` is ignored unless you pass `--respect-gitignore`.
-- A `stowaway.toml` inside it is never applied unless you pass `--config`.
+- A `stowscan.toml` inside it is never applied unless you pass `--config`.
 - An accepted finding returns when the content it was accepted for changes.
 - Control characters in names are replaced before they reach the terminal, and Markdown
   reports escape markup, links and @mentions.
 
 ### Reading git history safely
 
-`stowaway diff` runs the `git` command, the only program Stowaway ever starts. It uses
+`stowscan diff` runs the `git` command, the only program Stowscan ever starts. It uses
 only `rev-parse`, `ls-tree` and `cat-file`, so no checkout, hook, filter or attribute from
 the repository takes part, and the file-system monitor setting is switched off. File
 names that would land outside the temporary folder are skipped.
 
 ### Talking to a coding agent
 
-`stowaway mcp` returns names, paths and rule messages, never file contents, so a scanned
+`stowscan mcp` returns names, paths and rule messages, never file contents, so a scanned
 project has little room to address the model. Strings are cleaned, shortened and marked
 as data. The server uses standard input and output only and changes no files. It scans
 any folder the agent names, with the permissions of the person running it.
@@ -134,23 +134,23 @@ zero-dependency, lockfile-without-manifest, BOM). The hardening guarantees above
 have dedicated regression tests in `tests/test_security.py` (path traversal,
 symlink escape, deep-nesting DoS, ReDoS, and decode bounding).
 
-## What Stowaway does with the data it reads
+## What Stowscan does with the data it reads
 
 Install-time code and lockfiles can contain sensitive-looking paths (a
-fixture's credential-path *mention* is exactly what B3 detects). Stowaway does
+fixture's credential-path *mention* is exactly what B3 detects). Stowscan does
 **nothing** with any path it reads except report on it locally. It:
 
 - writes reports only to the `--out` directory, and nothing at all by default;
 - transmits nothing;
 - redacts registry tokens it finds;
-- keeps no state between runs, apart from data you fetched with `stowaway update`.
+- keeps no state between runs, apart from data you fetched with `stowscan update`.
 
 The evidence snippets in reports are truncated substrings of the scanned files,
 included so findings are traceable. They are local report content.
 
-## Supply chain of Stowaway itself
+## Supply chain of Stowscan itself
 
-Stowaway has **zero runtime dependencies** — it is standard-library only. A
+Stowscan has **zero runtime dependencies** — it is standard-library only. A
 security tool's own dependency tree is an attack surface, so we keep it empty.
 Development dependencies (`pytest`, `ruff`, `mypy`) are not shipped and are not
 required to run a scan.
@@ -158,15 +158,15 @@ required to run a scan.
 ## Non-goals / residual risk
 
 - **The static-analysis arms race favors attackers over time.** Determined
-  obfuscation can evade text patterns. Stowaway raises the cost of the common
+  obfuscation can evade text patterns. Stowscan raises the cost of the common
   shapes; it does not claim to see through everything. Findings carry
   confidence marks for exactly this reason.
-- **Stowaway is not a CVE/SCA scanner or a license scanner.** It complements
+- **Stowscan is not a CVE/SCA scanner or a license scanner.** It complements
   those tools; it does not replace them.
 - **A clean scan is evidence, not proof.**
 
-## Reporting a vulnerability in Stowaway
+## Reporting a vulnerability in Stowscan
 
-If you find a way to make Stowaway execute scanned code, make a network call at
+If you find a way to make Stowscan execute scanned code, make a network call at
 scan time, or crash on a crafted input, please open a security report through
 the repository's security channel rather than a public issue.

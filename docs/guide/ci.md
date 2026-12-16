@@ -5,7 +5,7 @@
 Check what a pull request changes, and fail it at P1 or worse:
 
 ```yaml
-name: stowaway
+name: stowscan
 on: pull_request
 permissions:
   contents: read
@@ -15,14 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: mk12002/Stowaway@v0.2.0
+      - uses: mk12002/stowscan@v0.2.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
           fail-on: P1
           comment: true
 ```
 
-Pin the action to a full commit hash for real use. Stowaway's own R8-PIN rule will
+Pin the action to a full commit hash for real use. Stowscan's own R8-PIN rule will
 remind you.
 
 | Input | Default | Effect |
@@ -30,7 +30,7 @@ remind you.
 | `path` | `.` | Folder to scan |
 | `base` | none | Commit to compare with. Without it, the whole project is scanned |
 | `fail-on` | `P1` | Fail at or above this priority; empty never fails |
-| `config` | none | Path to a `stowaway.toml` |
+| `config` | none | Path to a `stowscan.toml` |
 | `args` | none | More command-line options, one per line |
 | `comment` | `false` | Post the report on the pull request and keep it updated |
 | `github-token` | the job's token | Used only for the comment |
@@ -43,7 +43,7 @@ installs nothing. It uses the network only to fetch the base commit if your
 checkout lacks it, and to post the comment.
 
 !!! warning "Config files in public repositories"
-    A pull request can edit a `stowaway.toml` in the repository and so relax the
+    A pull request can edit a `stowscan.toml` in the repository and so relax the
     check that judges it. In a public repository, set options through `args`.
 
 Pull requests from forks get a read-only token, so the comment is skipped with a
@@ -58,38 +58,38 @@ permissions:
   security-events: write
 steps:
   - uses: actions/checkout@v4
-  - uses: mk12002/Stowaway@v0.2.0
-    id: stowaway
+  - uses: mk12002/stowscan@v0.2.0
+    id: stowscan
     with:
       fail-on: ""
   - uses: github/codeql-action/upload-sarif@v3
     with:
-      sarif_file: ${{ steps.stowaway.outputs.sarif-file }}
+      sarif_file: ${{ steps.stowscan.outputs.sarif-file }}
 ```
 
 ## pre-commit
 
 ```yaml
 repos:
-  - repo: https://github.com/mk12002/Stowaway
+  - repo: https://github.com/mk12002/stowscan
     rev: v0.2.0
     hooks:
-      - id: stowaway
+      - id: stowscan
 ```
 
 ## Any other CI
 
 ```sh
-pip install git+https://github.com/mk12002/Stowaway@v0.2.0
+pip install git+https://github.com/mk12002/stowscan@v0.2.0
 git fetch origin main
-stowaway diff origin/main --fail-on P1 --format text,sarif,markdown --out reports
+stowscan diff origin/main --fail-on P1 --format text,sarif,markdown --out reports
 ```
 
 ## Docker
 
 ```sh
-docker build -t stowaway https://github.com/mk12002/Stowaway.git
-docker run --rm --network none -v "$PWD:/src:ro" stowaway scan
+docker build -t stowscan https://github.com/mk12002/stowscan.git
+docker run --rm --network none -v "$PWD:/src:ro" stowscan scan
 ```
 
 `--network none` is optional. It shows that a scan needs no network.
@@ -101,16 +101,16 @@ the code itself, install without running anything, scan, then run the scripts:
 
 ```sh
 npm ci --ignore-scripts
-stowaway scan --fail-on P1
+stowscan scan --fail-on P1
 npm rebuild
 ```
 
 ## Accept what you have reviewed
 
 ```sh
-stowaway scan --write-baseline .stowaway-baseline.json
+stowscan scan --write-baseline .stowscan-baseline.json
 # edit the reason of each entry, then commit the file
-stowaway scan --baseline .stowaway-baseline.json --fail-on P1
+stowscan scan --baseline .stowscan-baseline.json --fail-on P1
 ```
 
 A baseline entry covers the content you reviewed. If the script or lockfile entry

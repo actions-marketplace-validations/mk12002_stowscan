@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-import stowaway
+import stowscan
 
 # Text that makes a careless pattern restart again and again.
 UNITS = [
@@ -31,7 +31,7 @@ def _patterns() -> dict[str, re.Pattern[str]]:
         elif hasattr(value, "regex"):
             collect(value.regex)
 
-    for module in pkgutil.walk_packages(stowaway.__path__, "stowaway."):
+    for module in pkgutil.walk_packages(stowscan.__path__, "stowscan."):
         if not module.name.endswith("__main__"):
             for value in vars(importlib.import_module(module.name)).values():
                 collect(value)

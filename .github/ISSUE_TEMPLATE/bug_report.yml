@@ -15,7 +15,7 @@ body:
     id: what-happened
     attributes:
       label: What happened?
-      description: What did Stowaway do, and what did you expect instead?
+      description: What did Stowscan do, and what did you expect instead?
     validations:
       required: true
   - type: textarea
@@ -38,8 +38,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Stowaway version
-      description: "`stowaway version`, and how you installed it"
+      label: Stowscan version
+      description: "`stowscan version`, and how you installed it"
     validations:
       required: true
   - type: input

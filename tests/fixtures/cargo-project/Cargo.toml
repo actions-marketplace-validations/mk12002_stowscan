@@ -1,4 +1,4 @@
-# INERT test fixture for Stowaway (Cargo).
+# INERT test fixture for Stowscan (Cargo).
 [package]
 name = "example-fixture-crate"
 version = "0.1.0"

@@ -1,4 +1,4 @@
-# How Stowaway compares
+# How Stowscan compares
 
 Several good tools cover parts of this problem. Their descriptions below come from
 their public documentation as of December 2026 and may have changed. No tool here
@@ -10,9 +10,9 @@ was benchmarked against another.
 | Analyze the source of one package deeply, with registry metadata | [GuardDog](https://github.com/DataDog/guarddog) |
 | Audit GitHub Actions thoroughly | [zizmor](https://github.com/zizmorcore/zizmor) |
 | Block malicious packages at the moment of `npm install` | [Safe Chain](https://github.com/AikidoSec/safe-chain), [npq](https://github.com/lirantal/npq) |
-| Check a whole repository offline, including its lockfile, install scripts and auto-run files | Stowaway |
+| Check a whole repository offline, including its lockfile, install scripts and auto-run files | Stowscan |
 
-They work well together. Stowaway replaces none of them.
+They work well together. Stowscan replaces none of them.
 
 ## GuardDog
 
@@ -23,21 +23,21 @@ registry metadata. It outputs SARIF and can scan local files.
 **Prefer GuardDog** to inspect a package's full source, for metadata signals such as
 package age and maintainer changes, or for RubyGems and extensions.
 
-**Prefer Stowaway** to check a repository rather than a package: whether the lockfile
+**Prefer Stowscan** to check a repository rather than a package: whether the lockfile
 installs what it claims, what a pull request changes, which files run on opening,
-and which protections are switched off. Stowaway also needs no network, no
+and which protections are switched off. Stowscan also needs no network, no
 dependencies and no Docker on Windows.
 
 ## OSV-Scanner
 
 Matches your dependencies against the OSV database, which also lists malicious
 packages, and has an offline mode. It is the right tool for vulnerabilities and
-covers far more ecosystems. It reports only what is already known. Stowaway also
+covers far more ecosystems. It reports only what is already known. Stowscan also
 looks for what nobody has reported yet.
 
 ## zizmor
 
-A dedicated static analyzer for GitHub Actions. Stowaway's four R8 rules cover only
+A dedicated static analyzer for GitHub Actions. Stowscan's four R8 rules cover only
 the mistakes behind well-known package compromises. If workflows are your concern,
 use zizmor.
 
@@ -45,15 +45,15 @@ use zizmor.
 
 npm, pnpm and Yarn now have strong protections of their own, such as approving
 install scripts and waiting before installing new releases. Turn them on first.
-Stowaway's R9 rules report a repository that turns them off.
+Stowscan's R9 rules report a repository that turns them off.
 
-## What Stowaway does differently
+## What Stowscan does differently
 
 - **It treats the repository as the suspect.** Recent npm worms persist in agent
   hooks and editor tasks, which dependency scanners do not read.
 - **A silent gap is a bug.** What could not be read is listed. Nothing readable means
   no score, not a perfect one.
-- **Nothing in the project can switch it off.** Its `.gitignore` and `stowaway.toml`
+- **Nothing in the project can switch it off.** Its `.gitignore` and `stowscan.toml`
   are ignored unless you opt in, and an accepted finding returns if the content
   changes.
 - **Same input, same output**, apart from one timestamp.

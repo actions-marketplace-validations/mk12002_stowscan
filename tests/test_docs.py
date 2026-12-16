@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-import stowaway
-from stowaway.cli import _build_parser
-from stowaway.core.config import Config, load_config
+import stowscan
+from stowscan.cli import _build_parser
+from stowscan.core.config import Config, load_config
 
 ROOT = Path(__file__).resolve().parents[1]
 pytestmark = pytest.mark.skipif(not (ROOT / "docs").is_dir(), reason="docs are not part of this copy")
@@ -51,14 +51,27 @@ def test_every_option_is_documented():
 
 
 def test_example_config_is_valid_and_settings_are_documented():
-    assert load_config(ROOT / "examples" / "stowaway.toml").fail_on == "P1"
+    assert load_config(ROOT / "examples" / "stowscan.toml").fail_on == "P1"
     guide = _read("docs/guide/configuration.md")
     for name in Config.__dataclass_fields__:
         assert f"`{name.replace('_', '-')}`" in guide
 
 
 def test_versions_agree():
-    version = stowaway.__version__
+    version = stowscan.__version__
     assert f"version: {version}\n" in _read("CITATION.cff")
     assert f"## [{version}]" in _read("CHANGELOG.md")
-    assert f"Stowaway@v{version}" in _read("README.md")
+    assert f"mk12002/stowscan@v{version}" in _read("README.md")
+
+
+def test_the_old_project_name_is_gone():
+    """Only the changelog may mention it, to explain the rename."""
+    old = "stow" + "away"
+    files = [ROOT / "README.md", ROOT / "pyproject.toml", ROOT / "mkdocs.yml", ROOT / "action.yml"]
+    for folder in ("src", "docs", "tests", "tools", "demo", "examples", "action", ".github"):
+        files += (f for f in (ROOT / folder).rglob("*") if f.is_file())
+    for file in files:
+        if file.suffix in {".pyc", ".png", ".gz"}:
+            continue
+        assert old not in file.read_text(encoding="utf-8", errors="replace").lower(), file
+        assert old not in file.name.lower(), file

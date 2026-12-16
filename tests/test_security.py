@@ -1,6 +1,6 @@
 """Security hardening regression tests.
 
-Stowaway parses untrusted input (manifests, lockfiles, install scripts). These
+Stowscan parses untrusted input (manifests, lockfiles, install scripts). These
 tests assert the parser-hardening guarantees in THREAT_MODEL.md hold: no
 arbitrary file reads outside the scan root, no crash on adversarial input, and
 no catastrophic-backtracking / decode-amplification DoS.
@@ -15,12 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
-from stowaway.core.models import InstallScript, PackageRef
-from stowaway.ecosystems.base import resolve_within_root
-from stowaway.ecosystems.npm_eco import NpmEcosystem
-from stowaway.rules.behavior import _scan_script
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
+from stowscan.core.models import InstallScript, PackageRef
+from stowscan.ecosystems.base import resolve_within_root
+from stowscan.ecosystems.npm_eco import NpmEcosystem
+from stowscan.rules.behavior import _scan_script
 
 
 def _scan(path):
@@ -32,7 +32,7 @@ def _scan(path):
 
 def test_install_hook_cannot_read_outside_root(tmp_path):
     """A malicious package.json whose postinstall runs `node ../secret.js`
-    must NOT cause Stowaway to read a file outside the scanned tree."""
+    must NOT cause Stowscan to read a file outside the scanned tree."""
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "secret.js").write_text("const STOLEN='exfiltrated-content';\n")
@@ -97,7 +97,7 @@ def test_symlinked_manifest_escaping_root_is_refused(tmp_path):
 
 
 def test_resolve_within_root_helper(tmp_path):
-    from stowaway.core.models import ScanContext
+    from stowscan.core.models import ScanContext
 
     ctx = ScanContext(ecosystem="npm", root=str(tmp_path))
     (tmp_path / "inside.txt").write_text("x")
@@ -128,7 +128,7 @@ def test_deeply_nested_toml_does_not_crash(tmp_path):
 
 
 def test_malformed_baseline_never_raises(tmp_path):
-    from stowaway.core.baseline import load_baseline
+    from stowscan.core.baseline import load_baseline
 
     bad = tmp_path / "b.json"
     bad.write_text("[" * 50000 + "]" * 50000)

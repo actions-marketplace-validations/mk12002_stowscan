@@ -7,15 +7,15 @@ from __future__ import annotations
 import base64
 import json
 
-from stowaway.core.baseline import (
+from stowscan.core.baseline import (
     apply_baseline,
     load_baseline,
     serialize_baseline,
 )
-from stowaway.core.corpus import load_corpus, normalize_name, structural_kind
-from stowaway.core.engine import scan
-from stowaway.core.models import InstallScript, PackageRef
-from stowaway.rules.behavior import _scan_decoded_payloads
+from stowscan.core.corpus import load_corpus, normalize_name, structural_kind
+from stowscan.core.engine import scan
+from stowscan.core.models import InstallScript, PackageRef
+from stowscan.rules.behavior import _scan_decoded_payloads
 
 
 def _scan(tmp_path, internal=()):
@@ -127,7 +127,7 @@ def test_hex_encoded_pe_payload():
 
 
 def test_fingerprint_is_stable_and_short():
-    from stowaway.core.models import Confidence, Evidence, Finding, Severity
+    from stowscan.core.models import Confidence, Evidence, Finding, Severity
 
     def mk(line):
         return Finding(

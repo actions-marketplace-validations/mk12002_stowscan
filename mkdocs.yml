@@ -1,10 +1,10 @@
-site_name: Stowaway
+site_name: Stowscan
 site_description: >-
   Offline supply-chain scanner for npm, PyPI, Go and Cargo: known malware,
   typosquats, malicious install scripts, tampered lockfiles and auto-run files.
-site_author: Stowaway contributors
-repo_url: https://github.com/mk12002/Stowaway
-repo_name: mk12002/Stowaway
+site_author: Stowscan contributors
+repo_url: https://github.com/mk12002/stowscan
+repo_name: mk12002/stowscan
 edit_uri: edit/main/docs/
 copyright: Apache-2.0
 
@@ -90,7 +90,7 @@ nav:
       - Install-hook behavior (R3): threat-model/install-hooks.md
       - Lockfile & structure (R4/R5): threat-model/lockfile-tampering.md
       - Files that act on their own (R7/R8/R9): threat-model/repository-files.md
-      - Stowaway's own security: THREAT_MODEL.md
+      - Stowscan's own security: THREAT_MODEL.md
   - Benchmarks:
       - Performance: benchmarks/performance.md
       - Calibration (false alarms): CALIBRATION.md
@@ -104,4 +104,4 @@ nav:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/mk12002/Stowaway
+      link: https://github.com/mk12002/stowscan

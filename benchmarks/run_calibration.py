@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Reproducible false-positive (calibration) harness for Stowaway.
+"""Reproducible false-positive (calibration) harness for Stowscan.
 
 Scans one or more *real, clean* project directories and reports how many findings
-Stowaway raises. A clean project should score 100/100 with zero findings; any
+Stowscan raises. A clean project should score 100/100 with zero findings; any
 finding on a genuinely clean project is a false positive to investigate.
 
     # Scan projects you've checked out locally:
@@ -22,8 +22,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
 
 
 def _scan_one(path: Path) -> tuple[int, int, int]:
@@ -31,7 +31,7 @@ def _scan_one(path: Path) -> tuple[int, int, int]:
     report = scan(path, load_corpus(), generated_at="X")
     declared = 0
     # Count declared deps across ecosystems for context (re-parse cheaply).
-    from stowaway.ecosystems import ALL_ECOSYSTEMS
+    from stowscan.ecosystems import ALL_ECOSYSTEMS
 
     files = [p for p in path.rglob("*") if p.is_file()]
     for eco_cls in ALL_ECOSYSTEMS.values():

@@ -3,7 +3,7 @@ the inert fixtures. False negatives on fixtures are not acceptable."""
 
 from __future__ import annotations
 
-from stowaway.core.models import Priority, Severity
+from stowscan.core.models import Priority, Severity
 from tests.conftest import run_scan
 
 

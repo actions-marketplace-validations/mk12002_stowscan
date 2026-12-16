@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from stowaway.core.engine import collect, discover
+from stowscan.core.engine import collect, discover
 from tests.helpers import project
 
 H = "sha512-AAAA"

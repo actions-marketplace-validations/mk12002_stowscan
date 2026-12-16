@@ -1,11 +1,11 @@
-# Contributing to Stowaway
+# Contributing to Stowscan
 
 Thanks for helping harden the software supply chain. Please read the one hard
 rule first.
 
 ## The inert-fixture law (non-negotiable)
 
-**Stowaway detects malware. The repository must never contain functional
+**Stowscan detects malware. The repository must never contain functional
 malware — not as an example, not commented out, not anywhere.**
 
 Every test fixture is a **benign mimic**: a file that structurally resembles
@@ -38,31 +38,31 @@ legitimate; invented specifics are not.
 pip install -e ".[dev]"
 pytest            # all fixtures inert
 ruff check .      # lint
-mypy              # type-check (targets src/stowaway via pyproject)
+mypy              # type-check (targets src/stowscan via pyproject)
 ```
 
 Where the moving parts live:
 
 - **Name-matching machinery** (edit distance, keyboard/homoglyph tables, and
   the structural transformations — affix augmentation, token reordering,
-  pluralization, delimiter folding) is in `src/stowaway/core/corpus.py`; R1 in
-  `src/stowaway/rules/typosquat.py` consumes it.
+  pluralization, delimiter folding) is in `src/stowscan/core/corpus.py`; R1 in
+  `src/stowscan/rules/typosquat.py` consumes it.
 - **Behavioral patterns** (B1–B6, B8) and the decoded-payload magic-byte inspector
-  are in `src/stowaway/rules/behavior.py`; the B7 combination escalation lives in
-  `src/stowaway/core/risk.py`.
-- **Baseline suppression** is `src/stowaway/core/baseline.py`. It matches a finding's
+  are in `src/stowscan/rules/behavior.py`; the B7 combination escalation lives in
+  `src/stowscan/core/risk.py`.
+- **Baseline suppression** is `src/stowscan/core/baseline.py`. It matches a finding's
   `fingerprint()`, which covers the reviewed content. SARIF uses `identity()`, which
-  does not. Both are in `src/stowaway/core/models.py`.
-- **Files that act on their own** are collected in `src/stowaway/ecosystems/repo_eco.py`
-  and judged in `src/stowaway/rules/repo.py`.
+  does not. Both are in `src/stowscan/core/models.py`.
+- **Files that act on their own** are collected in `src/stowscan/ecosystems/repo_eco.py`
+  and judged in `src/stowscan/rules/repo.py`.
 - **Bundled data** is built by `tools/build_data.py`, which uses the network. Only
-  `src/stowaway/update.py` may import networking inside the package; a test checks.
+  `src/stowscan/update.py` may import networking inside the package; a test checks.
 
 ## Adding an ecosystem
 
-Implement the `Ecosystem` ABC in `src/stowaway/ecosystems/base.py`:
+Implement the `Ecosystem` ABC in `src/stowscan/ecosystems/base.py`:
 
-1. Create `src/stowaway/ecosystems/<name>_eco.py` with a class subclassing
+1. Create `src/stowscan/ecosystems/<name>_eco.py` with a class subclassing
    `Ecosystem`. Implement `discover`, `parse_manifest`, `parse_lockfile`,
    `iter_install_scripts`, and (if it has lockfiles) `discover_lockfiles`.
    Emit `PackageRef`, `LockedPackage`, and `InstallScript` objects onto the
@@ -72,15 +72,15 @@ Implement the `Ecosystem` ABC in `src/stowaway/ecosystems/base.py`:
 
    > **Security rule (non-negotiable):** the input is untrusted. **Always read
    > files through `read_text_capped`** — it confines every read to the scan
-   > root, so a manifest can never make Stowaway read a file outside the
+   > root, so a manifest can never make Stowscan read a file outside the
    > scanned tree. If your parser follows a path *named inside* a manifest
    > (like npm's `node <file>` indirection), resolve it with
    > `resolve_within_root(candidate, ctx)` and skip it when that returns
    > `None`. Never call `open()` / `read_bytes()` / `.resolve().is_file()`
    > directly on an attacker-influenced path. See `tests/test_security.py`.
-2. Register it in `src/stowaway/ecosystems/__init__.py` `ALL_ECOSYSTEMS`.
+2. Register it in `src/stowscan/ecosystems/__init__.py` `ALL_ECOSYSTEMS`.
 3. Add a source for popular names to `tools/build_data.py`, which writes
-   `src/stowaway/data/popularity/<name>.txt`, most popular first. Credit it in `NOTICE`.
+   `src/stowscan/data/popularity/<name>.txt`, most popular first. Credit it in `NOTICE`.
 4. Add an **inert** fixture under `tests/fixtures/<name>-project/` covering a
    typosquat, a confusion candidate, ecosystem-appropriate install behavior
    (if the ecosystem has install hooks), and a tampered lockfile.
@@ -93,7 +93,7 @@ statement is better than an over-applied rule.
 
 ## Adding a behavioral rule
 
-Behavioral patterns live in `src/stowaway/rules/behavior.py` as `_Pattern`
+Behavioral patterns live in `src/stowscan/rules/behavior.py` as `_Pattern`
 entries built with `_p(...)`. Each needs:
 
 - a rule id (`R3-Bn` for a new behavior class),
@@ -102,7 +102,7 @@ entries built with `_p(...)`. Each needs:
   usually MEDIUM, and CRITICAL is reserved for combinations (see `core/risk.py`
   escalations),
 - a `CATALOG` entry with a description **and a false-positive note**. The FP
-  note is mandatory: `stowaway rules list` prints it, and calibration is the
+  note is mandatory: `stowscan rules list` prints it, and calibration is the
   product.
 
 Then add the pattern to the relevant inert fixture so it is exercised, and add
@@ -124,4 +124,4 @@ package) over turning up the volume on any single heuristic.
 - `ruff check .`, `mypy`, and `pytest` must all pass.
 - New detection behavior needs a fixture and a test.
 - Keep the runtime dependency list empty unless there is a strong, stated
-  justification — Stowaway's own dependency tree is an attack surface.
+  justification — Stowscan's own dependency tree is an attack surface.

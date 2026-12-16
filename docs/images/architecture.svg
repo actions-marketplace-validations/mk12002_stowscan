@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 580" font-family="'Segoe UI',system-ui,sans-serif">
   <rect width="940" height="580" fill="#f4f1ea"/>
-  <text x="470" y="40" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2933" font-family="Georgia,serif">Stowaway scan pipeline</text>
+  <text x="470" y="40" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2933" font-family="Georgia,serif">Stowscan scan pipeline</text>
   <text x="470" y="64" text-anchor="middle" font-size="13" fill="#616e7c">offline · static · deterministic — scanned code is never executed, no network at scan time</text>
 
   <defs>

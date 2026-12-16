@@ -1,6 +1,6 @@
 # Methodology: detection & calibration
 
-Stowaway makes three hard commitments — **offline, static, deterministic** — and
+Stowscan makes three hard commitments — **offline, static, deterministic** — and
 one product thesis: **calibration is the product**. This page explains the
 methodology those commitments produce.
 
@@ -10,16 +10,16 @@ methodology those commitments produce.
   *bundled* corpus and inspects *local* files. The same scan runs identically in
   an air-gapped CI runner. The cost is corpus freshness (a stale corpus degrades
   typosquat recall), which is why the corpus is versioned and overridable, and why
-  `stowaway update` exists as a separate, opt-in command for malware data.
+  `stowscan update` exists as a separate, opt-in command for malware data.
 - **Static** — scanned code is **never executed**. Install hooks are read as
   text and matched against behavioral patterns; encoded payloads are decoded in
   memory and inspected by magic bytes, never written or run. The cost is that
-  determined obfuscation can evade static patterns — Stowaway raises the cost of
+  determined obfuscation can evade static patterns — Stowscan raises the cost of
   the common shapes, it does not claim to see through everything.
 - **Deterministic** — same input → **byte-identical** output, apart from a single
   `generated_at` timestamp. Every stable sort is applied once in
   `Report.finalize()`, so every emitter inherits determinism. This is what
-  makes Stowaway safe as a CI gate: a scan can't flap.
+  makes Stowscan safe as a CI gate: a scan can't flap.
 
 ## Why offline static heuristics, and where they stop
 
@@ -27,10 +27,10 @@ Two layers of supply-chain defense exist, and they're complementary:
 
 | Layer | Examples | Needs network? |
 |---|---|---|
-| **Offline static** (Stowaway) | name similarity, install-hook shapes, lockfile consistency | No |
+| **Offline static** (Stowscan) | name similarity, install-hook shapes, lockfile consistency | No |
 | **Registry-metadata / dynamic** | maintainer changes, publish timestamps, download counts, sandboxed execution | Yes |
 
-Stowaway deliberately owns the first layer completely and stays out of the
+Stowscan deliberately owns the first layer completely and stays out of the
 second. It catches the attacks that have **no CVE** — the ones an SCA/CVE matcher
 can't see because there's no advisory yet — and hands off the metadata layer to
 tools built for it. See [how it compares](../COMPARISON.md).
@@ -41,18 +41,18 @@ A scanner has two ways to be wrong, and they are **not** symmetric in cost:
 
 - A **false positive** that blocks a merge burns developer trust. A few of those
   and the tool gets disabled — after which it catches *nothing*.
-- A **false negative** is a miss, but Stowaway never claimed to be complete
+- A **false negative** is a miss, but Stowscan never claimed to be complete
   ("a clean scan is evidence, not proof").
 
 So the calibration bias is explicit: **when in doubt, lower the confidence, not
 raise the severity.** Every finding carries a confidence mark; low-confidence
 findings read "verify," not "block." Every rule documents its false-positive
-modes (printed by `stowaway rules list`) — the FP note is *mandatory* for a new
+modes (printed by `stowscan rules list`) — the FP note is *mandatory* for a new
 rule.
 
 ## Corroboration over volume
 
-Rather than turning up the volume on any single heuristic, Stowaway rewards
+Rather than turning up the volume on any single heuristic, Stowscan rewards
 **agreement between independent rules**:
 
 - Two independent MEDIUM findings on one package outrank one low-confidence HIGH.
@@ -66,7 +66,7 @@ the detection weight.
 ## The truth table as specification
 
 The `(rule combination → expected priority)` mapping lives in
-[`tests/test_risk.py`](https://github.com/mk12002/Stowaway/blob/main/tests/test_risk.py)
+[`tests/test_risk.py`](https://github.com/mk12002/stowscan/blob/main/tests/test_risk.py)
 and is the **specification** the risk code must satisfy. Calibration changes are
 made by editing the table and making the code pass it — never by nudging
 thresholds until a demo looks right. A reviewer reads the intended behavior
@@ -79,7 +79,7 @@ Detection is proven two ways:
 - **True positives** — the fixture suite asserts *exact* rule firings,
   confidences, and severities on **inert benign mimics** of each attack class.
 - **Zero functional malware in the repo** — the inert-fixture law is enforced by
-  `tests/test_inertness_guard.py`. CI also dogfoods: Stowaway scans its own
+  `tests/test_inertness_guard.py`. CI also dogfoods: Stowscan scans its own
   CRITICAL fixture and must trip the P0 gate, and scans a clean fixture and must
   pass it.
 

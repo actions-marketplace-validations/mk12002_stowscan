@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from stowaway.core.corpus import load_corpus
-from stowaway.core.engine import scan
-from stowaway.core.intel import Intel, load_intel, read_feed, user_data_dir, write_feed
-from stowaway.core.models import Confidence, Priority
+from stowscan.core.corpus import load_corpus
+from stowscan.core.engine import scan
+from stowscan.core.intel import Intel, load_intel, read_feed, user_data_dir, write_feed
+from stowscan.core.models import Confidence, Priority
 from tests.helpers import npm_lock, project, rules, scan_files
 
 MANIFEST = {"name": "app", "dependencies": {"express": "^1.0.0"}}

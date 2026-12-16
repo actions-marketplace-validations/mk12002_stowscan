@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 
-from stowaway.core.models import (
+from stowscan.core.models import (
     Confidence,
     Evidence,
     Finding,
@@ -12,7 +12,7 @@ from stowaway.core.models import (
     Report,
     Severity,
 )
-from stowaway.core.risk import apply_risk_model
+from stowscan.core.risk import apply_risk_model
 
 
 def _finding(name: str, rule: str) -> Finding:
