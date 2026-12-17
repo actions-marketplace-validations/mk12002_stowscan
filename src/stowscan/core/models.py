@@ -183,6 +183,7 @@ class InstallScript:
     # embedded snippet starting at that 1-based manifest line
     trigger: str = "install"  # "install" | "import" | "startup" | "repo-open"
     full_size: int = 0  # bytes on disk, when `source` was truncated
+    imported: bool = False  # reached through an import rather than run by the hook
 
 
 @dataclass(frozen=True)
@@ -196,6 +197,7 @@ class LockedPackage:
     line: int = 0  # best-effort location in the lockfile
     depth: int = 0  # nesting depth for npm lock v2/v3 paths
     has_install_script: bool = False  # the lockfile says it runs code on install
+    outside: tuple[str, ...] = ()  # its own dependencies that skip the registry
 
 
 @dataclass(frozen=True)
@@ -230,8 +232,13 @@ class ScanContext:
     locked: list[LockedPackage] = field(default_factory=list)
     install_scripts: list[InstallScript] = field(default_factory=list)
     installed: list[PackageRef] = field(default_factory=list)  # found on disk
+    # (package, its dependencies that skip the registry, manifest path)
+    outside: list[tuple[PackageRef, tuple[str, ...], str]] = field(default_factory=list)
     indexes: list[PackageIndex] = field(default_factory=list)
     repo_files: list[RepoFile] = field(default_factory=list)
+    # (folder, normalized name) of packages a lockfile leaves out or overrides on
+    # purpose: build tools, local packages, resolutions.
+    unlocked: set[tuple[str, str]] = field(default_factory=set)
     manifest_paths: list[str] = field(default_factory=list)
     lockfile_paths: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -254,6 +261,24 @@ class PackageChange:
         return "added" if not self.before else "removed" if not self.after else "changed"
 
 
+@dataclass(frozen=True)
+class AiNote:
+    """What a language model said about one package. Advice, never a verdict."""
+
+    package: str
+    verdict: str
+    what: str
+    why: str
+    next_step: str
+
+
+@dataclass(frozen=True)
+class AiReview:
+    provider: str
+    model: str
+    notes: list[AiNote]
+
+
 @dataclass
 class Report:
     """The complete scan result. Ordering is applied once, here, so every
@@ -271,6 +296,7 @@ class Report:
     gaps: list[str] = field(default_factory=list)  # what the scan could not see
     stats: dict[str, int] = field(default_factory=dict)
     changes: list[PackageChange] | None = None  # set by `stowscan diff` only
+    ai_review: AiReview | None = None  # set by `--ai` only
 
     @property
     def coverage(self) -> str:

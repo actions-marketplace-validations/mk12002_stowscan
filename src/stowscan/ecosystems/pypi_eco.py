@@ -12,6 +12,7 @@ import json
 import os
 import re
 import tomllib
+import warnings
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ from stowscan.ecosystems.base import (
     MAX_SCRIPT_BYTES,
     Ecosystem,
     first_lines,
+    is_file,
     is_link,
     malformed_finding,
     read_text_capped,
@@ -176,7 +178,7 @@ class PypiEcosystem(Ecosystem):
                 url = re.sub(r"^(-e|--editable)[\s=]+", "", line).split(" ")[0]
                 egg = _EGG_RE.search(url)
                 if _source_of(url):
-                    name = egg.group(1) if egg else url.split("#")[0].split("@")[0].rsplit("/", 1)[-1]
+                    name = egg.group(1) if egg else url.split("#")[0].split("@")[0].rsplit("/", 1)[-1].removesuffix(".git")
                     self._declare(ctx, manifest, name, url=url)
             elif not line.startswith("-"):
                 parsed = parse_requirement(line.split(" --hash")[0].strip())
@@ -187,7 +189,7 @@ class PypiEcosystem(Ecosystem):
         included = resolve_within_root(path.parent / target, ctx)
         if included is None or "://" in target:
             ctx.gaps.append(f"{rel(path, ctx)} includes '{target}', which is outside the project")
-        elif included.is_file():
+        elif is_file(included):
             self._parse_requirements(included, ctx)
         else:
             ctx.gaps.append(f"{rel(path, ctx)} includes '{target}', which does not exist")
@@ -209,7 +211,11 @@ class PypiEcosystem(Ecosystem):
         for group in _table(data, "dependency-groups").values():  # PEP 735
             self._declare_strings(ctx, manifest, group)
         # Build requirements are installed and run before anything else.
+        normal = {d.normalized for d in ctx.declared if d.declared_in == manifest}
+        before = len(ctx.declared)
         self._declare_strings(ctx, manifest, _table(data, "build-system").get("requires"))
+        folder = manifest.rpartition("/")[0]
+        ctx.unlocked |= {(folder, d.normalized) for d in ctx.declared[before:] if d.normalized not in normal}
 
         poetry = _table(data, "tool", "poetry")
         tables = [poetry.get("dependencies"), poetry.get("dev-dependencies")]
@@ -305,6 +311,7 @@ class PypiEcosystem(Ecosystem):
                 continue
             locator = _locator(pkg)
             if locator is None:
+                ctx.unlocked.add((lock.rpartition("/")[0], normalize_name(str(pkg["name"]), "pypi")))
                 continue  # the project itself, or a local path
             name = str(pkg["name"])
             url, source = locator
@@ -353,6 +360,9 @@ class PypiEcosystem(Ecosystem):
         source = read_text_capped(path, ctx)
         if source is None:
             return
+        # `app/setup.py` inside a package is an ordinary module, not an installer.
+        if (path.parent / "__init__.py").is_file() and not re.search(r"\b(setuptools|distutils|skbuild|torch\.utils)\b", source):
+            return
         file_rel = rel(path, ctx)
         folder = path.parent.name if path.parent != Path(ctx.root) else Path(ctx.root).resolve().name
         pkg = PackageRef(
@@ -378,10 +388,16 @@ class PypiEcosystem(Ecosystem):
             ctx.install_scripts.extend(
                 follow(f"python {target}", module_dir, pkg, "setup.py", file_rel, ctx, report_missing=False)
             )
+        for folder_path in (path.parent, path.parent / "src"):
+            for module in sorted(folder_path.glob("*/__init__.py"))[:_MAX_INCLUDES]:
+                if not module.parent.name.startswith(("test", "doc", "example")):
+                    self._add_startup_code(module, "import", "runs on import", ctx)
         # AST pass: custom cmdclass / install-command overrides. An AST match
         # is structural, so it carries higher confidence than any regex.
         try:
-            tree = ast.parse(source)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # about the scanned code, not for our user
+                tree = ast.parse(source)
         except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
             detail = getattr(exc, "msg", None) or exc.__class__.__name__
             ctx.findings.append(malformed_finding(ctx, path, f"setup.py syntax error: {detail}"))

@@ -1,29 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 573" font-family="'Cascadia Code','SF Mono',Consolas,monospace" font-size="13">
-  <title>Output of stowscan scan on the npm test fixture, long lines shortened</title>
-  <rect width="900" height="573" rx="10" fill="#1b1f27"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 822" font-family="'Cascadia Code','SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13">
+  <title>Real output: The npm test fixture: a typosquat, a private name and a hostile hook.</title>
+  <rect width="860" height="822" rx="10" fill="#1b1f27"/>
   <circle cx="20" cy="17" r="6" fill="#ec6a5f"/>
   <circle cx="40" cy="17" r="6" fill="#f4bf50"/>
   <circle cx="60" cy="17" r="6" fill="#61c554"/>
-  <text x="18" y="52" fill="#61c554" font-weight="normal" xml:space="preserve">$ stowscan scan --internal-prefix mycorp- --fail-on P0</text>
-  <text x="18" y="71" fill="#c9d1dc" font-weight="normal" xml:space="preserve">stowscan 0.2.0  .</text>
-  <text x="18" y="109" fill="#ff7b72" font-weight="bold" xml:space="preserve"> P0 stop  example-fixture-app  npm</text>
-  <text x="18" y="128" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R3-B1        install-time JS uses a network API (origin: postinstall -&gt; scripts/postinstall.js)</text>
-  <text x="18" y="147" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 scripts/postinstall.js:13  const https = require(&quot;https&quot;); // B1: mentions a network modul…</text>
-  <text x="18" y="166" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R3-B2        install-time JS enumerates the entire environment (origin: postinstall -&gt; scripts/postinst…</text>
-  <text x="18" y="185" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 scripts/postinstall.js:25  const harvested = JSON.stringify(process.env);</text>
-  <text x="18" y="204" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R3-B5        install-time code embeds a literal that decodes to a Linux ELF executable (origin: postins…</text>
-  <text x="18" y="223" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 scripts/postinstall.js:18  embedded literal decodes to a Linux ELF executable (magic 7f454…</text>
-  <text x="18" y="242" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    fix          A native binary or archive packed into an install hook is a payload-drop pattern; do not i…</text>
-  <text x="18" y="280" fill="#ff7b72" font-weight="bold" xml:space="preserve"> P0 stop  mycorp-auth  npm</text>
-  <text x="18" y="299" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R2           &#x27;mycorp-auth&#x27; matches your internal namespace &#x27;mycorp-*&#x27; but resolves from a public regist…</text>
-  <text x="18" y="318" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 package.json  mycorp-auth ^2.1.0</text>
-  <text x="18" y="337" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    fix          Ensure this name is claimed/blocked on the public registry and that your resolver is scope…</text>
-  <text x="18" y="375" fill="#e08a4b" font-weight="bold" xml:space="preserve"> P1 investigate  expresz  npm</text>
-  <text x="18" y="394" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    R1           &#x27;expresz&#x27; is a keyboard-adjacent substitution away from the well-known package &#x27;express&#x27; a…</text>
-  <text x="18" y="413" fill="#7f8a9b" font-weight="normal" xml:space="preserve">                 package.json  expresz ^1.0.0</text>
-  <text x="18" y="432" fill="#c9d1dc" font-weight="normal" xml:space="preserve">    fix          Verify the dependency name. If you meant &#x27;express&#x27;, remove &#x27;expresz&#x27; and pin &#x27;express&#x27; exp…</text>
-  <text x="18" y="470" fill="#7f8a9b" font-weight="normal" xml:space="preserve">[...]</text>
-  <text x="18" y="508" fill="#c9d1dc" font-weight="normal" xml:space="preserve">score 0/100</text>
-  <text x="18" y="527" fill="#c9d1dc" font-weight="normal" xml:space="preserve">P0 2  P1 2  P2 2  P3 1  |  4 dependencies, 2 auto-run scripts in npm</text>
-  <text x="18" y="546" fill="#ff7b72" font-weight="bold" xml:space="preserve">FAIL: 2 package(s) at or above P0</text>
+  <text x="18" y="52" fill="#61c554" font-weight="bold" textLength="385" xml:space="preserve">$ stowscan --internal-prefix mycorp- --fail-on P0</text>
+  <text x="18" y="71" fill="#c9d1dc" textLength="133" xml:space="preserve">stowscan 0.2.0  .</text>
+  <text x="18" y="109" fill="#ff7b72" font-weight="bold" textLength="267" xml:space="preserve"> P0 stop  example-fixture-app  npm</text>
+  <text x="18" y="128" fill="#c9d1dc" textLength="777" xml:space="preserve">    R3-B1        install-time JS uses a network API (origin: postinstall -&gt; scripts/postinstall.js)</text>
+  <text x="18" y="147" fill="#8b96a7" textLength="816" xml:space="preserve">                 scripts/postinstall.js:13  const https = require(&quot;https&quot;); // B1: mentions a network m…</text>
+  <text x="18" y="166" fill="#c9d1dc" textLength="816" xml:space="preserve">    R3-B2        install-time JS enumerates the entire environment (origin: postinstall -&gt; scripts/post…</text>
+  <text x="18" y="185" fill="#8b96a7" textLength="706" xml:space="preserve">                 scripts/postinstall.js:25  const harvested = JSON.stringify(process.env);</text>
+  <text x="18" y="204" fill="#c9d1dc" textLength="816" xml:space="preserve">    R3-B4        short install script carries a long random-looking string (origin: postinstall -&gt; scri…</text>
+  <text x="18" y="223" fill="#8b96a7" textLength="738" xml:space="preserve">                 scripts/postinstall.js:1  string-literal entropy 4.72 bits/char over 80 chars</text>
+  <text x="18" y="242" fill="#c9d1dc" textLength="816" xml:space="preserve">    R3-B5        install-time code embeds a literal that decodes to a Linux ELF executable (origin: pos…</text>
+  <text x="18" y="261" fill="#8b96a7" textLength="816" xml:space="preserve">                 scripts/postinstall.js:18  embedded literal decodes to a Linux ELF executable (magic 7…</text>
+  <text x="18" y="280" fill="#c9d1dc" textLength="816" xml:space="preserve">    fix          A native binary or archive packed into an install hook is a payload-drop pattern; do n…</text>
+  <text x="18" y="318" fill="#ff7b72" font-weight="bold" textLength="204" xml:space="preserve"> P0 stop  mycorp-auth  npm</text>
+  <text x="18" y="337" fill="#c9d1dc" textLength="816" xml:space="preserve">    R2           &#x27;mycorp-auth&#x27; matches your internal namespace &#x27;mycorp-*&#x27; but resolves from a public re…</text>
+  <text x="18" y="356" fill="#8b96a7" textLength="385" xml:space="preserve">                 package.json  mycorp-auth ^2.1.0</text>
+  <text x="18" y="375" fill="#c9d1dc" textLength="816" xml:space="preserve">    fix          Ensure this name is claimed/blocked on the public registry and that your resolver is s…</text>
+  <text x="18" y="413" fill="#e08a4b" font-weight="bold" textLength="228" xml:space="preserve"> P1 investigate  express  npm</text>
+  <text x="18" y="432" fill="#c9d1dc" textLength="801" xml:space="preserve">    R4-HASH      integrity hash for &#x27;express&#x27; uses sha1 where sha512 is standard — algorithm downgrade</text>
+  <text x="18" y="451" fill="#8b96a7" textLength="565" xml:space="preserve">                 package-lock.json:11  sha1-abcdefghijklmnopqrstuvwxyz01</text>
+  <text x="18" y="470" fill="#c9d1dc" textLength="816" xml:space="preserve">    R4-REGISTRY  &#x27;express&#x27; resolves from an IP-literal host: http://203.0.113.7/express/-/express-4.18.…</text>
+  <text x="18" y="489" fill="#8b96a7" textLength="675" xml:space="preserve">                 package-lock.json:11  http://203.0.113.7/express/-/express-4.18.2.tgz</text>
+  <text x="18" y="508" fill="#c9d1dc" textLength="816" xml:space="preserve">    R4-REGISTRY  &#x27;express&#x27; resolves over plaintext http: http://203.0.113.7/express/-/express-4.18.2.tgz</text>
+  <text x="18" y="527" fill="#8b96a7" textLength="675" xml:space="preserve">                 package-lock.json:11  http://203.0.113.7/express/-/express-4.18.2.tgz</text>
+  <text x="18" y="546" fill="#c9d1dc" textLength="816" xml:space="preserve">    fix          If this is your own registry, pass --trusted-registry 203.0.113.7. Otherwise regenerat…</text>
+  <text x="18" y="584" fill="#e08a4b" font-weight="bold" textLength="228" xml:space="preserve"> P1 investigate  expresz  npm</text>
+  <text x="18" y="603" fill="#c9d1dc" textLength="816" xml:space="preserve">    R1           &#x27;expresz&#x27; is a keyboard-adjacent substitution away from the well-known package &#x27;expres…</text>
+  <text x="18" y="622" fill="#8b96a7" textLength="353" xml:space="preserve">                 package.json  expresz ^1.0.0</text>
+  <text x="18" y="641" fill="#c9d1dc" textLength="816" xml:space="preserve">    fix          Verify the dependency name. If you meant &#x27;express&#x27;, remove &#x27;expresz&#x27; and pin &#x27;express&#x27;…</text>
+  <text x="18" y="679" fill="#e3c45a" font-weight="bold" textLength="196" xml:space="preserve"> P2 verify  left-pad  npm</text>
+  <text x="18" y="698" fill="#8b96a7" textLength="39" xml:space="preserve">[...]</text>
+  <text x="18" y="736" fill="#c9d1dc" textLength="86" xml:space="preserve">score 0/100</text>
+  <text x="18" y="755" fill="#c9d1dc" textLength="534" xml:space="preserve">P0 2  P1 2  P2 2  P3 1  |  4 dependencies, 2 auto-run scripts in npm</text>
+  <text x="18" y="774" fill="#c9d1dc" textLength="550" xml:space="preserve">run `stowscan explain RULE` for what a rule means and when it is wrong</text>
+  <text x="18" y="793" fill="#ff7b72" font-weight="bold" textLength="259" xml:space="preserve">FAIL: 2 package(s) at or above P0</text>
 </svg>

@@ -88,7 +88,8 @@ class GoEcosystem(Ecosystem):
             name, version = replaced[ref.name]
             if version:
                 ctx.declared.append(_ref(name, version, manifest_rel, alias=ref.name))
-        if not saw_module_or_require:
+        # An empty go.mod is how Go projects keep a folder out of the main module.
+        if not saw_module_or_require and any(ln.split("//")[0].strip() for ln in text.splitlines()):
             ctx.findings.append(
                 malformed_finding(ctx, path, "no module/require directives found")
             )

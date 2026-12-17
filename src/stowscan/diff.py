@@ -71,7 +71,17 @@ class DiffError(RuntimeError):
 
 def _git(root: Path, *args: str, stdin: bytes | None = None) -> bytes:
     command = ["git", "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", str(root), *args]
-    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+    # The repository's own .git/config is hostile too. If an object is missing, git
+    # would fetch it using an ssh command or transport that config chooses, which is
+    # code execution. Both settings stop that; older git knows only the second.
+    env = {
+        **os.environ,
+        "GIT_NO_LAZY_FETCH": "1",
+        "GIT_ALLOW_PROTOCOL": "none",
+        "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_TERMINAL_PROMPT": "0",
+        "LC_ALL": "C",
+    }
     try:
         done = subprocess.run(command, input=stdin, capture_output=True, env=env, check=False)
     except OSError as exc:
@@ -120,6 +130,8 @@ def export_commit(root: Path, ref: str, target: Path) -> None:
         path = raw_path.decode("utf-8", "replace")
         if kind != "blob" or mode == "120000" or not _safe_path(path) or not _wanted(path):
             continue
+        if not size.isdigit():
+            raise DiffError(f"git has no copy of {path} at {ref}; fetch the full history first")
         length = int(size)
         if length > _MAX_BLOB:
             continue

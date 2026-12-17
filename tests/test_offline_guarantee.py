@@ -52,24 +52,24 @@ def _imports(path: Path) -> set[str]:
     return names
 
 
-def test_only_update_can_reach_the_network():
+def test_only_update_and_ai_can_reach_the_network():
     package = Path(stowscan.__file__).parent
     for path in package.rglob("*.py"):
         imported = _imports(path)
         networked = {n for n in imported if n in _NETWORK_MODULES or n.split(".")[0] in _NETWORK_MODULES}
-        if path.name == "update.py":
-            assert networked, "update.py moved; point this test at the new module"
+        if path.name in ("update.py", "ai.py"):
+            assert networked, f"{path.name} moved; point this test at the new module"
             continue
         assert not networked, f"{path.name} imports {networked}"
         if path.name != "cli.py":
-            assert "stowscan.update" not in imported, f"{path.name} imports the updater"
+            assert not imported & {"stowscan.update", "stowscan.ai"}, f"{path.name} imports a networked module"
 
 
-def test_scan_does_not_load_the_updater():
+def test_scan_does_not_load_networked_modules():
     code = (
         "import sys; from stowscan.cli import main; "
         f"main(['scan', {str(FIXTURES / 'npm-project')!r}, '--quiet']); "
-        "sys.exit('stowscan.update' in sys.modules)"
+        "sys.exit(bool({'stowscan.update', 'stowscan.ai', 'urllib.request'} & set(sys.modules)))"
     )
     env = {**os.environ, "PYTHONPATH": str(Path(stowscan.__file__).parents[1])}
     assert subprocess.run([sys.executable, "-c", code], env=env, check=False).returncode == 0

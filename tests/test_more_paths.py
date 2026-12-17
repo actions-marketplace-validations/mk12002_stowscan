@@ -62,7 +62,7 @@ def test_clean_reports(tmp_path):
     r = scan_files(tmp_path, {"package.json": {"name": "a"}})
     assert "No findings." in text_emitter.emit(r) and "No findings." in markdown_emitter.emit(r)
     r.changes = []
-    assert "No locked package changed." in text_emitter.emit(r)
+    assert "No package version was added, removed or changed." in text_emitter.emit(r)
     assert "No new findings." in markdown_emitter.emit(r)
 
 
@@ -205,9 +205,9 @@ def test_feed_edge_cases(tmp_path, monkeypatch):
 
 
 class _Response(io.BytesIO):
-    def __init__(self, body: bytes, length: int):
+    def __init__(self, body: bytes, url: str = "https://example.invalid/x"):
         super().__init__(body)
-        self.headers = {"Content-Length": str(length)}
+        self.geturl = lambda: url
 
 
 def test_download(tmp_path, monkeypatch):
@@ -215,12 +215,16 @@ def test_download(tmp_path, monkeypatch):
 
     def urlopen(request, timeout):
         seen["agent"] = request.get_header("User-agent")
-        return _Response(b"body", seen.get("length", 4))
+        return _Response(b"body", seen.get("url", request.full_url))
 
     monkeypatch.setattr(update.urllib.request, "urlopen", urlopen)
     update._download("https://example.invalid/x", tmp_path / "x")
     assert (tmp_path / "x").read_bytes() == b"body"
-    seen["length"] = update._MAX_DOWNLOAD + 1
+    seen["url"] = "http://example.invalid/x"
+    with pytest.raises(update.UpdateError, match="insecure"):
+        update._download("https://example.invalid/x", tmp_path / "y")
+    del seen["url"]
+    monkeypatch.setattr(update, "_MAX_DOWNLOAD", 3)
     with pytest.raises(update.UpdateError, match="larger"):
         update._download("https://example.invalid/x", tmp_path / "y")
 

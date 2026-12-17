@@ -7,6 +7,12 @@ Offline, standard-library scripts that print what the current build does.
 | [`run_performance.py`](run_performance.py) | **Speed** | Times representative workloads (bundled sample/fixtures + synthetic large manifests). |
 | [`run_accuracy.py`](run_accuracy.py) | **False alarms on names** | Runs the typosquat matcher on 12,000 popular names it has never seen (`data/`), and on mutated names. |
 | [`run_calibration.py`](run_calibration.py) | **False alarms on projects** | Scans real projects you point it at and lists findings. |
+| [`fetch_samples.py`](fetch_samples.py), [`run_detection.py`](run_detection.py) | **Real malware** | Downloads real malicious and clean packages, then scans them in a container without a network. |
+| [`show_sample.py`](show_sample.py) | **Real malware** | Runs the command line on one of those samples. |
+
+Results per package are in [`results/`](results/). The method, the numbers and the exact
+commands are in [docs/EVIDENCE.md](../docs/EVIDENCE.md). **The samples are live malware:
+use the containers shown there.**
 
 ## Performance
 
@@ -28,10 +34,7 @@ python benchmarks/run_calibration.py path/to/flask path/to/express path/to/ripgr
 python benchmarks/run_calibration.py --root ./calibration-corpus
 ```
 
-This measures the **false-positive axis only** — it does not prove detection.
-True positives are proven by the inert fixture suite
-([`tests/test_ecosystems.py`](../tests/test_ecosystems.py)), which asserts exact
-rule firings on benign mimics of each attack class. The published results and their
+This measures the **false-positive axis only**. The published results and their
 limits are in [docs/CALIBRATION.md](../docs/CALIBRATION.md).
 
 > **Why not vendor the real projects here?** Checking third-party project trees

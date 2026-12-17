@@ -36,6 +36,7 @@
 | **R3-B6** Persistence gestures | Writes to shell rc files, crontab, or startup paths from install context. | Very rarely legitimate at install time. |
 | **R3-B7** Combination escalation | Any two of B1/B2/B3 co-occurring in one install script escalate the package to CRITICAL (applied by the risk model). | The combination is far rarer than any single signal — that is the point. |
 | **R3-B8** Host reconnaissance | Reads the machine's hostname, user name or network identity (os.hostname, os.userInfo, whoami, platform.node) from install-time code. | Telemetry packages do this too. MEDIUM alone; with network access it is the usual dependency-confusion beacon. |
+| **R3-B9** Known drop point | Install-time code contacts a service made for receiving callbacks (oastify.com, oast.fun, webhook.site, Discord and Telegram bot hooks, tunnels, paste sites), or hides data in DNS lookups. | Security researchers use the same services to prove dependency confusion without harm. No published package should contact one while installing. |
 | **R3-CMD** Custom install commands (setup.py cmdclass) | setup.py overrides install/build commands via cmdclass; arbitrary code runs at install. | Many legitimate projects customize builds; surfaced for review, not condemnation. |
 
 ## R4: Lockfile integrity { #r4 }
@@ -53,6 +54,7 @@
 | Rule | Finds | When it is wrong |
 |---|---|---|
 | **R5-VERSION** Version anomaly | A locked version wildly ahead of anything plausible (e.g. major >= 90): the classic dependency-confusion 'version 99.99.99' shape. | A few legitimate projects use date-like or huge versions; LOW severity keeps this informational. |
+| **R5-OUTSIDE** Dependency outside the registry | A published npm package depends on code from a git repository or a plain web address. No registry scans that code or can take it down. Several 2026 npm worms delivered their payload this way. | Rare but legal: a few packages point at a fork. None of 1,632 installed packages used for calibration did. |
 | **R5-DEPTH** Deep transitive chain | Unusually deep transitive nesting visible in the lockfile (npm lock v2/v3 paths). | Deep chains are common in the npm ecosystem; informational only, meaningful when paired with other findings. |
 
 ## R6: Known malware { #r6 }
@@ -74,7 +76,7 @@
 
 | Rule | Finds | When it is wrong |
 |---|---|---|
-| **R8-PWN** Untrusted code with secrets | A pull_request_target or workflow_run workflow checks out the pull request's code, so anyone can run code with the repository's token. | Safe if the checked-out code is never executed, which is hard to guarantee. |
+| **R8-PWN** Untrusted code with secrets | A pull_request_target or workflow_run workflow checks out the pull request's code, so anyone can run code with the repository's token. | Safe if the code is never executed, or only after a label or approval; then it is reported with low confidence. Newer releases of actions/checkout refuse such checkouts by default, which lowers it to LOW. |
 | **R8-INJECT** Workflow script injection | Text an outsider controls (a title, body or branch name) is pasted into a shell script with ${{ }}. | Harmless if only trusted people can trigger the workflow. Passing the value through env: fixes it. |
 | **R8-SECRETS** All secrets exposed | A workflow serializes every repository secret with toJSON(secrets). The Shai-Hulud worm committed workflows that do this. | Almost never needed; name the secrets you use. |
 | **R8-PIN** Unpinned third-party action | Actions referenced by a tag or branch can be changed after review, as happened to tj-actions/changed-files. | Informational. actions/* and github/* are exempt. |

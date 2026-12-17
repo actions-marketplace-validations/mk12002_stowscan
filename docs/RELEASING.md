@@ -21,9 +21,11 @@
    python tools/build_data.py corpus
    python tools/build_data.py malware
    python benchmarks/run_accuracy.py
+   python tools/build_screenshots.py
    pytest && ruff check . && mypy
    ```
-   If the numbers changed, update the [calibration page](CALIBRATION.md) and the README.
+   If the numbers changed, update [calibration](CALIBRATION.md) and the README. If the
+   behavior rules changed, repeat the [malware benchmark](EVIDENCE.md#repeat-it) as well.
 2. Set the version in `src/stowscan/__init__.py` (the package reads it from there) and
    in `CITATION.cff`. Update the `uses: …@v…` and `rev:` examples in the README and
    `docs/guide/ci.md`.
@@ -35,7 +37,9 @@
    ```
 
 The `release` workflow checks that the tag matches the version, builds and checks the
-package, publishes it to PyPI and creates the GitHub release.
+package, records a build attestation, publishes it to PyPI and creates the GitHub
+release. Anyone can check a downloaded file with
+`gh attestation verify FILE --repo mk12002/stowscan`.
 
 ## After the first PyPI release
 

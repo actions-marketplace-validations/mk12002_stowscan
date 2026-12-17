@@ -8,6 +8,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7 # most bad releases are caught within days
     labels: ["dependencies"]
     commit-message:
       prefix: "deps"
@@ -15,6 +17,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7 # most bad releases are caught within days
     labels: ["dependencies", "ci"]
     commit-message:
       prefix: "ci"

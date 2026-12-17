@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import stat
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -44,11 +45,19 @@ def resolve_within_root(candidate: Path, ctx: ScanContext) -> Path | None:
     try:
         resolved = candidate.resolve()
         root = Path(ctx.root).resolve()
-    except OSError:
+    except (OSError, ValueError, RuntimeError):  # a null byte, or links in a loop
         return None
     if resolved == root or root in resolved.parents:
         return resolved
     return None
+
+
+def is_file(path: Path) -> bool:
+    """`Path.is_file` for a name that came out of a scanned file: never raises."""
+    try:
+        return path.is_file()
+    except (OSError, ValueError):  # longer than the file system allows, for one
+        return False
 
 
 def read_text_capped(path: Path, ctx: ScanContext) -> str | None:
@@ -67,7 +76,10 @@ def read_text_capped(path: Path, ctx: ScanContext) -> str | None:
         logger.warning("refused read outside scan root: %s", rel(path, ctx))
         return None
     try:
-        size = safe.stat().st_size
+        info = safe.stat()
+        if not stat.S_ISREG(info.st_mode):  # reading a pipe or device can block forever
+            raise OSError("not a regular file")
+        size = info.st_size
         if size > MAX_FILE_BYTES:
             ctx.warnings.append(
                 f"skipped {rel(path, ctx)}: {size} bytes exceeds the "
@@ -79,7 +91,10 @@ def read_text_capped(path: Path, ctx: ScanContext) -> str | None:
         data = safe.read_bytes()
     except OSError as exc:
         ctx.warnings.append(f"skipped {rel(path, ctx)}: unreadable ({exc.__class__.__name__})")
-        ctx.gaps.append(f"{rel(path, ctx)} could not be read")
+        # Windows Defender refuses to open files it recognizes (ERROR_VIRUS_INFECTED).
+        blocked = getattr(exc, "winerror", None) in (225, 226)
+        why = " because your antivirus blocked it, which is a strong warning in itself" if blocked else ""
+        ctx.gaps.append(f"{rel(path, ctx)} could not be read{why}")
         logger.debug("unreadable file %s: %s", rel(path, ctx), exc.__class__.__name__)
         return None
     # utf-8-sig strips a leading BOM if present (common from Windows editors)
@@ -92,7 +107,7 @@ def rel(path: Path, ctx: ScanContext) -> str:
     """Path relative to the scan root, POSIX separators for determinism."""
     try:
         return path.resolve().relative_to(Path(ctx.root).resolve()).as_posix()
-    except ValueError:
+    except (OSError, ValueError, RuntimeError):
         return path.as_posix()
 
 

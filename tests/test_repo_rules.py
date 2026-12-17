@@ -121,7 +121,68 @@ jobs:
 def test_workflow_mistakes(tmp_path):
     r = scan_files(tmp_path, {".github/workflows/ci.yml": PWN})
     lines = {f.rule_id: f.evidence.line for f in r.findings}
+    assert {f.severity.name for f in r.findings if f.rule_id == "R8-PWN"} == {"LOW"}
     assert lines == {"R8-PWN": 8, "R8-INJECT": 11, "R8-PIN": 12, "R8-SECRETS": 13}
+
+
+def _pwn(tmp_path, *, ref="${{ github.event.pull_request.head.sha }}", uses="actions/checkout@v4", on="pull_request_target", extra="", job=""):
+    text = f"on: {on}\njobs:\n  t:\n{job}    steps:\n      - uses: {uses}\n        with:\n          ref: {ref}\n{extra}      - run: make\n"
+    found = [f for f in scan_files(tmp_path, {".github/workflows/ci.yml": text}).findings if f.rule_id == "R8-PWN"]
+    return (found[0].severity.name, found[0].confidence.name) if found else None
+
+
+@pytest.mark.parametrize(
+    "uses, guarded",
+    [
+        ("actions/checkout@v4", True),
+        ("actions/checkout@v7", True),
+        ("actions/checkout@v6.1.0", True),
+        ("actions/checkout@" + "a" * 40 + " # v7.0.1", True),
+        ("actions/checkout@v1", False),
+        ("actions/checkout@v4.2.2", False),
+        ("actions/checkout@" + "a" * 40, False),
+        ("someone/checkout@v7", False),
+    ],
+)
+def test_checkout_guard_lowers_the_finding(tmp_path, uses, guarded):
+    assert _pwn(tmp_path, uses=uses) == (("LOW", "HIGH") if guarded else ("HIGH", "MEDIUM"))
+
+
+def test_ref_of_another_action_is_not_a_checkout(tmp_path):
+    assert _pwn(tmp_path, uses="github/codeql-action/upload-sarif@v3") is None
+
+
+def test_checkout_guard_switched_off(tmp_path):
+    off = "          allow-unsafe-pr-checkout: true\n"
+    assert _pwn(tmp_path, extra=off) == ("HIGH", "MEDIUM")
+    gate = "    if: github.event.label.name == 'safe to test'\n"
+    assert _pwn(tmp_path, extra=off, job=gate) == ("HIGH", "LOW")
+
+
+def test_privileged_trigger_must_be_a_trigger(tmp_path):
+    mention = "    if: github.event_name == 'pull_request_target'\n"
+    assert _pwn(tmp_path, on="pull_request", uses="actions/checkout@v1", job=mention) is None
+
+
+@pytest.mark.parametrize(
+    "step, flagged",
+    [
+        ('- run: echo "${{ github.event.issue.title }}"', True),
+        ("- run: lint <<< \"$T\"\n        env:\n          T: ${{ github.event.issue.title }}", False),
+        ("- run: echo ${{ contains(github.event.head_commit.message, 'skip') }}", False),
+        ("- run: echo ${{ github.head_ref == 'main' }}", False),
+        ("- run: echo ${{ github.head_ref == 'main' && github.head_ref }}", True),
+    ],
+)
+def test_injection_needs_the_text_itself(tmp_path, step, flagged):
+    text = f"on: issues\njobs:\n  t:\n    steps:\n      {step}\n"
+    rules = {f.rule_id for f in scan_files(tmp_path, {".github/workflows/ci.yml": text}).findings}
+    assert ("R8-INJECT" in rules) == flagged
+
+
+def test_a_job_called_run_is_not_a_script(tmp_path):
+    text = "on: issues\njobs:\n  run:\n    env:\n      T: ${{ github.event.issue.title }}\n    steps:\n      - run: make\n"
+    assert scan_files(tmp_path, {".github/workflows/ci.yml": text}).findings == []
 
 
 def test_safe_workflow_is_quiet(tmp_path):

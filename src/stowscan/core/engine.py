@@ -22,7 +22,7 @@ from pathlib import Path
 import stowscan
 from stowscan.core.corpus import Corpus
 from stowscan.core.intel import Intel, load_intel
-from stowscan.core.models import Report, ScanContext
+from stowscan.core.models import PackageRef, Priority, Report, ScanContext
 from stowscan.core.risk import apply_risk_model
 
 # Library logger. The library never configures handlers; that is the
@@ -59,6 +59,7 @@ _REPO_DIRS = {
 # Installed dependency trees: not searched for manifests, but handed to the
 # ecosystem parsers, which look only at code that runs by itself.
 _INSTALLED_DIRS = {"node_modules", ".venv", "venv", "env", "__pypackages__", "site-packages"}
+_TEST_FOLDERS = {"test", "tests", "__tests__", "testdata", "spec"}
 
 _INTERESTING_NAMES = {
     # npm
@@ -122,6 +123,7 @@ _UNSUPPORTED = {
 MAX_FILES_WALKED = 200_000  # hard stop against pathological trees
 
 # Bounds on how much of a scanned .gitignore is consumed when honoring one.
+_MAX_GITIGNORE_BYTES = 1_000_000
 _MAX_GITIGNORE_PATTERNS = 5_000
 _MAX_GITIGNORE_PATTERN_LEN = 256
 
@@ -140,7 +142,10 @@ def _load_gitignore_patterns(root: Path) -> list[str]:
     patterns and fnmatch globs. No negation, no anchoring (documented)."""
     patterns: list[str] = []
     try:
-        text = (root / ".gitignore").read_text(encoding="utf-8", errors="replace")
+        path = root / ".gitignore"
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > _MAX_GITIGNORE_BYTES:
+            return patterns
+        text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return patterns
     for raw in text.splitlines():
@@ -239,6 +244,11 @@ def collect(
     return contexts
 
 
+def _in_test_folder(package: PackageRef) -> bool:
+    folders = package.declared_in.lower().split("/")[:-1]
+    return any(f in _TEST_FOLDERS or "fixture" in f for f in folders)
+
+
 def is_ignored(rule_id: str, ignore_rules: tuple[str, ...]) -> bool:
     """'R4-HASH' names one rule and 'R4' its whole family."""
     return any(rule_id == r.upper() or rule_id.startswith(f"{r.upper()}-") for r in ignore_rules)
@@ -303,7 +313,7 @@ def scan(
         stats["declared"] += len(ctx.declared)
         stats["locked"] += len(ctx.locked)
         stats["installed"] += len(ctx.installed)
-        stats["scripts"] += len(ctx.install_scripts)
+        stats["scripts"] += sum(s.trigger != "import" for s in ctx.install_scripts)
         logger.info(
             "%s: %d manifest(s), %d lockfile(s), %d finding(s)",
             ctx.ecosystem,
@@ -323,6 +333,12 @@ def scan(
 
     report.stats = stats
     apply_risk_model(report)
+    in_tests = sum(1 for a in report.assessments if a.priority < Priority.P3 and _in_test_folder(a.package))
+    if in_tests:
+        report.warnings.append(
+            f"{in_tests} package(s) with findings are declared in test or fixture folders; "
+            "if those are samples, leave them out with --exclude"
+        )
     report.finalize()
     logger.info(
         "scan complete: score %d/100, %d finding(s) across %s",

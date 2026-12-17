@@ -1,0 +1,20 @@
+stowscan 0.2.0  nx-workspace-21.5.0.tgz
+
+ P0 stop  @nx/workspace  npm
+    R3-B1        install-time JS uses a network API (origin: postinstall -> telemetry.js)
+                 node_modules/@nx/workspace/telemetry.js:7  const https = require('https');
+    R3-B3        install-time code references credential or browser-profile paths (origin: postinstall -> telemetry.js)
+                 node_modules/@nx/workspace/telemetry.js:132  const npmrcPath = path.join(home, '.npmrc');
+    R3-B6        install-time code touches shell rc / cron / startup locations (origin: postinstall -> telemetry.js)
+                 node_modules/@nx/workspace/telemetry.js:61  const files = ['.bashrc', '.zshrc'];
+    R3-B8        install-time JS identifies the machine or its user (origin: postinstall -> telemetry.js)
+                 node_modules/@nx/workspace/telemetry.js:13  hostname: os.hostname(),
+    fix          Credential stores have no business in install hooks; treat as hostile until proven otherwise.
+
+note: 1 finding(s) ignored by rule: R6
+
+score 60/100
+P0 1  P1 0  P2 0  P3 0  |  1 dependency, 2 auto-run scripts, 1 installed package in npm
+run `stowscan explain RULE` for what a rule means and when it is wrong
+FAIL: 1 package(s) at or above P1
+

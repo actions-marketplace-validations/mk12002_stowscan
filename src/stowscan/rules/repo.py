@@ -54,7 +54,7 @@ CATALOG = [
         "id": "R8-PWN",
         "name": "Untrusted code with secrets",
         "description": "A pull_request_target or workflow_run workflow checks out the pull request's code, so anyone can run code with the repository's token.",
-        "fp_note": "Safe if the checked-out code is never executed, which is hard to guarantee.",
+        "fp_note": "Safe if the code is never executed, or only after a label or approval; then it is reported with low confidence. Newer releases of actions/checkout refuse such checkouts by default, which lowers it to LOW.",
     },
     {
         "id": "R8-INJECT",
@@ -185,7 +185,7 @@ def _agent_settings(file: RepoFile) -> Iterator[Finding]:
 
 # Tag characters (ASCII smuggling) and bidirectional overrides. Emoji flags
 # such as Scotland's are a black flag followed by tag characters.
-_HIDDEN_RE = re.compile("(?<![\U0001f3f4\U000e0020-\U000e007e])[\U000e0001-\U000e007f]+|[‪-‮⁦-⁩]")
+_HIDDEN_RE = re.compile("(?<![\U0001f3f4\U000e0020-\U000e007e])[\U000e0001-\U000e007f]+|[\u202a-\u202e\u2066-\u2069]")
 
 
 def _hidden_text(file: RepoFile) -> Iterator[Finding]:
@@ -214,7 +214,17 @@ _UNTRUSTED_RE = re.compile(
     r"\.(title|body|head\.ref|head\.label|head\.repo\.default_branch)|github\.event\.head_commit\.(message|author\.)"
     r"|github\.event\.workflow_run\.(head_branch|display_title))"
 )
-_BLOCK_RE = re.compile(r"^(\s*)(?:-\s+)?(run|script):\s*(.*)$")
+_EXPRESSION_RE = re.compile(r"\$\{\{[^{}]{0,400}\}\}")
+# Yields true or false, never the text itself.
+_YES_NO_RE = re.compile(r"\$\{\{\s*!?\s*(contains|startsWith|endsWith)\(|\$\{\{[^&|{}]{0,300}[=!]=[^&|{}]{0,300}\}\}")
+_TRIGGERS_RE = re.compile(r"^['\"]?on['\"]?:.*(?:\n(?:[ \t-].*)?)*", re.MULTILINE)
+_GATE_RE = re.compile(
+    r"\.repo\.full_name\s*==|head_repository\.full_name\s*==|workflow_run\.event\s*==\s*['\"](?:push|release|schedule)"
+    r"|labels\.\*\.name|event\.label\.name|author_association|^\s*environment:",
+    re.MULTILINE,
+)
+_CHECKOUT_RE = re.compile(r"uses:\s*['\"]?actions/checkout@(\S+?)['\"]?(?:\s+#\s*(v?\d[\w.]*).*)?\s*$")
+_BLOCK_RE = re.compile(r"^(\s*(?:-\s+)?)(run|script):\s*(.*)$")
 _USES_RE = re.compile(r"^\s*(?:-\s+)?uses:\s*['\"]?([\w.-]+)/([\w./-]+)@([^\s'\"#]+)")
 
 
@@ -228,25 +238,72 @@ def _script_lines(text: str) -> Iterator[tuple[int, str]]:
                 continue
             indent = None
         m = _BLOCK_RE.match(line)
-        if m:
+        if m and m.group(3):  # without a value it is a job or setting called "run"
             indent = len(m.group(1))
             yield number, m.group(3)
+
+
+def _step(lines: list[str], index: int) -> list[str]:
+    start = index
+    while start > 0 and not lines[start].lstrip().startswith("- "):
+        start -= 1
+    end = index + 1
+    while end < len(lines) and not lines[end].lstrip().startswith("- "):
+        end += 1
+    return lines[start:end]
+
+
+def _refuses_forks(step: list[str]) -> bool:
+    """Whether the step is a version of actions/checkout that stops a
+    privileged workflow from fetching a fork."""
+    if any(re.search(r"allow-unsafe-pr-checkout:(?!\s*['\"]?false)", line) for line in step):
+        return False
+    for line in step:
+        m = _CHECKOUT_RE.search(line)
+        if m:
+            version = m.group(2) if re.fullmatch(r"[0-9a-f]{40}", m.group(1)) else m.group(1)
+            parts = [int(p) for p in re.findall(r"\d+", version or "")[:3]]
+            # GitHub moved the tags v2 to v5 forward too; exact older releases lack it.
+            return (len(parts) == 1 and parts[0] >= 2) or parts >= [6, 1]
+    return False
+
+
+def _outside_code(file: RepoFile, lines: list[str], code: str) -> Iterator[Finding]:
+    triggers = _TRIGGERS_RE.search(code)
+    if not re.search(r"\b(pull_request_target|workflow_run)\b", triggers.group() if triggers else code):
+        return
+    found = []
+    for n, line in enumerate(lines):
+        if _HEAD_CHECKOUT_RE.search(line):
+            step = _step(lines, n)
+            # `ref:` is also an input of other actions, such as upload-sarif.
+            if not any("uses:" in s for s in step) or any(re.search(r"uses:.*checkout", s) for s in step):
+                found.append(n)
+    open_to_forks = [n for n in found if not _refuses_forks(_step(lines, n))]
+    if open_to_forks:
+        index = open_to_forks[0]
+        gated = _GATE_RE.search(code)
+        yield _finding(
+            "R8-PWN", file, index + 1, lines[index].strip(), Severity.HIGH,
+            Confidence.LOW if gated else Confidence.MEDIUM,
+            "a privileged workflow checks out code from a pull request"
+            + (", behind a check; confirm that it covers this job" if gated else ""),
+            "Use the pull_request trigger, or split the job so untrusted code never sees a token.",
+        )  # fmt: skip
+    elif found and not _GATE_RE.search(code):
+        yield _finding(
+            "R8-PWN", file, found[0] + 1, lines[found[0]].strip(), Severity.LOW, Confidence.HIGH,
+            "a privileged workflow asks for a pull request's code; only actions/checkout's own guard refuses it",
+            "Check in the workflow that the run came from this repository, not from a fork.",
+        )  # fmt: skip
 
 
 def _workflow(file: RepoFile) -> Iterator[Finding]:
     lines = [ln if not ln.lstrip().startswith("#") else "" for ln in file.text.splitlines()]
     code = "\n".join(lines)
-    if re.search(r"\b(pull_request_target|workflow_run)\b", code):
-        for number, line in enumerate(lines, start=1):
-            if _HEAD_CHECKOUT_RE.search(line):
-                yield _finding(
-                    "R8-PWN", file, number, line.strip(), Severity.HIGH, Confidence.MEDIUM,
-                    "a privileged workflow checks out code from a pull request",
-                    "Use the pull_request trigger, or split the job so untrusted code never sees a token.",
-                )  # fmt: skip
-                break
+    yield from _outside_code(file, lines, code)
     for number, line in _script_lines(code):
-        if _UNTRUSTED_RE.search(line):
+        if any(_UNTRUSTED_RE.search(e) and not _YES_NO_RE.match(e) for e in _EXPRESSION_RE.findall(line)):
             yield _finding(
                 "R8-INJECT", file, number, line.strip(), Severity.HIGH, Confidence.MEDIUM,
                 "text controlled by outsiders is inserted into a script",
@@ -304,9 +361,22 @@ _POLICY: list[tuple[re.Pattern[str], Severity, str]] = [
 _TOKEN_RE = re.compile(r"(_authToken|_password|_auth|npmAuthToken)\s*[:=]\s*['\"]?([^\s'\"]+)")
 
 
+def _only_this_machine(following: list[str]) -> bool:
+    """Does the YAML list that starts here name nothing but the local machine?"""
+    hosts = []
+    for line in following:
+        if not line.lstrip().startswith("-"):
+            break
+        hosts.append(line.strip(" -'\"\t"))
+    return bool(hosts) and set(hosts) <= {"localhost", "127.0.0.1", "::1"}
+
+
 def _policy(file: RepoFile) -> Iterator[Finding]:
-    for number, line in enumerate(file.text.splitlines(), start=1):
+    lines = file.text.splitlines()
+    for number, line in enumerate(lines, start=1):
         if line.lstrip().startswith(("#", ";")):
+            continue
+        if line.startswith("unsafeHttpWhitelist:") and _only_this_machine(lines[number:]):
             continue
         for pattern, severity, message in _POLICY:
             m = pattern.match(line)

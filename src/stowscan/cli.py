@@ -10,9 +10,13 @@ import argparse
 import logging
 import os
 import sys
+import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import stowscan
+from stowscan.archive import ArchiveError, is_archive, scan_archive
 from stowscan.core.baseline import apply_baseline, load_baseline, serialize_baseline
 from stowscan.core.config import CONFIG_NAME, Config, ConfigError, load_config
 from stowscan.core.corpus import ECOSYSTEMS, Corpus, load_corpus
@@ -26,6 +30,9 @@ from stowscan.emitters import (
     text_emitter,
 )
 
+if TYPE_CHECKING:
+    from stowscan.ai import Client
+
 _SCANNABLE = (*ECOSYSTEMS, "repo")
 _EMITTERS = {
     "json": (json_emitter.emit, "stowscan-report.json"),
@@ -33,6 +40,7 @@ _EMITTERS = {
     "sarif": (sarif_emitter.emit, "stowscan-report.sarif"),
     "markdown": (markdown_emitter.emit, "stowscan-report.md"),
 }
+_DEFAULT_OUT = "./stowscan-report"
 _FORMATS = ("text", *_EMITTERS, "all")
 
 
@@ -84,7 +92,7 @@ def _add_scan_options(p: argparse.ArgumentParser) -> None:
     )
     out.add_argument(
         "--out",
-        default="./stowscan-report",
+        default=_DEFAULT_OUT,
         metavar="DIR",
         help="folder for every format except text; '-' prints a single format to stdout",
     )
@@ -113,6 +121,16 @@ def _add_scan_options(p: argparse.ArgumentParser) -> None:
         metavar="PATH",
         help="suppress findings whose fingerprint is listed in this baseline file",
     )
+
+    ai = p.add_argument_group("AI review (optional; sends findings and nearby code to the provider you name)")
+    ai.add_argument(
+        "--ai",
+        default=None,
+        metavar="PROVIDER:MODEL",
+        help="have a model explain the findings: openai, anthropic, gemini, openrouter, azure, groq, "
+        "mistral, deepseek, ollama or custom. The key comes from the environment. Never changes the result",
+    )
+    ai.add_argument("--ai-preview", action="store_true", help="with --ai: print what would be sent, and send nothing")
 
     scope = p.add_argument_group("scope")
     scope.add_argument("--config", default=None, metavar="PATH", help=f"read settings from a {CONFIG_NAME} file")
@@ -144,8 +162,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"stowscan {stowscan.__version__}")
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
-    p_scan = sub.add_parser("scan", help="scan a project directory")
-    p_scan.add_argument("path", nargs="?", default=".", help="project root (default: cwd)")
+    p_scan = sub.add_parser("scan", help="scan a project folder, or a package file (.tgz, .whl, .tar.gz, .crate)")
+    p_scan.add_argument("path", nargs="?", default=".", help="folder or package file (default: the current folder)")
     _add_scan_options(p_scan)
     p_scan.add_argument(
         "--write-baseline",
@@ -174,7 +192,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--strict", action="store_true", help="also exit 1 for packages that are not widely used")
     p_check.add_argument("--internal-prefix", action="append", default=[], metavar="PREFIX")
 
-    p_update = sub.add_parser("update", help="download newer malicious-package data (the only online command)")
+    p_update = sub.add_parser("update", help="download newer malicious-package data (uses the network)")
     p_update.add_argument(
         "--source",
         choices=("datadog", "osv"),
@@ -231,18 +249,31 @@ def _settings(args: argparse.Namespace) -> Config:
 def _cmd_scan(args: argparse.Namespace) -> int:
     _configure_logging(args.verbose, args.quiet)
     root = Path(args.path)
-    if not root.is_dir():
-        raise _UsageError(f"{root} is not a directory (see `stowscan --help`)")
+    if not root.is_dir() and not (args.command == "scan" and is_archive(root)):
+        raise _UsageError(f"{root} is not a folder or a package archive (see `stowscan --help`)")
     if args.out == "-" and len(args.format) != 1:
         raise _UsageError("--out - needs exactly one --format")
+    reviewer = _reviewer(args)
     config = _settings(args)
     if config.corpus and not Path(config.corpus).is_dir():
         raise _UsageError(f"cannot load corpus: {config.corpus} is not a directory")
     corpus = load_corpus(config.corpus or None, config.internal_prefixes, config.trusted_registries)
 
-    report = _diff(args, root, config, corpus) if args.command == "diff" else _scan(args, root, config, corpus)
+    excerpts: dict = {}
+
+    def inspect(found: Report, folder: Path) -> None:
+        from stowscan.ai import collect
+
+        excerpts.update(collect(found, folder))
+
+    if args.command == "diff":
+        report = _diff(args, root, config, corpus)
+    else:
+        report = _scan(args, root, config, corpus, inspect if reviewer else None)
+    if reviewer and root.is_dir() and not getattr(args, "head", None):
+        inspect(report, root)
     if args.command == "scan" and args.write_baseline:
-        Path(args.write_baseline).write_text(serialize_baseline(report), encoding="utf-8", newline="\n")
+        _replace_file(Path(args.write_baseline), serialize_baseline(report))
         if not args.quiet:
             print(f"wrote baseline suppressing {len(report.findings)} finding(s) to {args.write_baseline}")
         return 0
@@ -253,11 +284,47 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         report.warnings.append(
             f"{CONFIG_NAME} found but not applied; pass --config to use it, if you trust this project"
         )
+    if reviewer:
+        from stowscan import ai
+
+        if args.ai_preview:
+            sys.stdout.write(ai.preview(report, excerpts, reviewer))
+            return 0
+        try:
+            report.ai_review = ai.review(report, excerpts, reviewer)
+        except ai.AiError as exc:
+            report.warnings.append(f"AI review failed: {exc}")
     _write(report, args)
     return _gate(report, config, args.quiet)
 
 
-def _scan(args: argparse.Namespace, root: Path, config: Config, corpus: Corpus) -> Report:
+def _reviewer(args: argparse.Namespace) -> Client | None:
+    """Checked before the scan, so that a missing key does not cost a long wait."""
+    if not args.ai:
+        if args.ai_preview:
+            raise _UsageError("--ai-preview needs --ai PROVIDER:MODEL")
+        return None
+    from stowscan.ai import AiError, connect
+
+    try:
+        return connect(args.ai, preview=args.ai_preview)
+    except AiError as exc:
+        raise _UsageError(str(exc)) from exc
+
+
+def _scan(
+    args: argparse.Namespace,
+    root: Path,
+    config: Config,
+    corpus: Corpus,
+    inspect: Callable[[Report, Path], None] | None = None,
+) -> Report:
+    if root.is_file():
+        options = {"exclude": config.exclude, "ignore_rules": config.ignore_rules}
+        try:
+            return scan_archive(root, corpus, list(config.ecosystems) or None, inspect, **options)
+        except ArchiveError as exc:
+            raise _UsageError(f"{root}: {exc}") from exc
     return scan(
         root,
         corpus,
@@ -295,9 +362,11 @@ def _write(report: Report, args: argparse.Namespace) -> None:
         if fmt == "text":
             continue
         out_dir = Path(args.out)
+        if out_dir.is_symlink() and args.out == _DEFAULT_OUT:
+            raise _UsageError(f"{out_dir} is a symbolic link; pass --out to say where reports go")
         out_dir.mkdir(parents=True, exist_ok=True)
         emit, filename = _EMITTERS[fmt]
-        (out_dir / filename).write_text(emit(report), encoding="utf-8", newline="\n")
+        _replace_file(out_dir / filename, emit(report))
         written.append(out_dir / filename)
     if args.quiet:
         return
@@ -305,6 +374,24 @@ def _write(report: Report, args: argparse.Namespace) -> None:
     sys.stdout.write(text_emitter.emit(report, color=color, verbose=args.verbose > 0))
     for path in written:
         print(f"wrote {path}")
+
+
+def _replace_file(path: Path, text: str) -> None:
+    """Replace `path` instead of writing through it.
+
+    Reports often go inside the scanned project, which could hold a link with the
+    report's name that points at one of the user's own files.
+    """
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix=".stowscan-")
+    temporary = Path(name)
+    try:
+        with open(handle, "w", encoding="utf-8", newline="\n") as out:
+            out.write(text)
+        temporary.chmod(0o644)  # mkstemp makes it private; CI steps must read it
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def _gate(report: Report, config: Config, quiet: bool) -> int:

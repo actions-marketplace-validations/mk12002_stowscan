@@ -2,8 +2,7 @@
 
 A feed maps a package name to the versions that were malicious; an empty set
 means every version was. A snapshot ships with the package so scans work
-offline. `stowscan update` (stowscan/update.py, the only module that uses the
-network) writes a fresher copy to the user's data directory, and a scan reads
+offline. `stowscan update` (stowscan/update.py) writes a fresher copy to the user's data directory, and a scan reads
 whichever feeds are on disk. This module only ever reads local files.
 
 Feed format: gzip text, one package per line, `name` or `name<TAB>v1,v2`,

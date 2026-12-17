@@ -84,5 +84,6 @@ Detection is proven two ways:
   pass it.
 
 False alarms are measured separately, on popular package names, installed packages and
-real projects. Real-world detection has not been measured yet. See
-[calibration](../CALIBRATION.md).
+real projects. See [calibration](../CALIBRATION.md). Detection is measured
+on real malicious packages, half of them kept aside while the rules were written. See
+[evidence](../EVIDENCE.md).

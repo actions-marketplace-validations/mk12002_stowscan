@@ -132,7 +132,8 @@ def _candidates(ctx: ScanContext) -> Iterator[tuple[PackageRef, int]]:
     for lp in ctx.locked:
         yield lp.ref, lp.line
     for ref in ctx.installed:
-        yield ref, 0
+        if ref.version:  # without one it never came from a registry
+            yield ref, 0
 
 
 def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
@@ -149,7 +150,11 @@ def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
             continue
         known, kind = match
         confidence, severity = _grade(kind, corpus.is_top_tier(known, dep.ecosystem))
-        how = "" if dep.normalized in direct else " It is pulled in by another dependency."
+        how = ""
+        if dep.normalized not in direct:
+            # Nobody here typed this name, so only a close imitation is worth a stop.
+            how = " It is pulled in by another dependency."
+            severity = severity if severity >= Severity.HIGH else Severity.LOW
         findings.append(
             Finding(
                 rule_id="R1",

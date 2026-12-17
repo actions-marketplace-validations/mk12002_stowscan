@@ -1,4 +1,4 @@
-# Install-hook behavior (R3 / B1–B8)
+# Install-hook behavior (R3 / B1–B9)
 
 ## The attack
 
@@ -28,6 +28,7 @@ classes, each a rule id:
 | **B6** | Persistence gestures | cron/registry/profile modification |
 | **B7** | **Combination escalation** | two of B1/B2/B3 in the *same* script |
 | **B8** | Host reconnaissance | `whoami`, `os.hostname()` and similar |
+| **B9** | Known drop point | webhook.site, Discord and Telegram hooks, tunnels, paste sites, security-testing callbacks |
 | **R3-CMD** | Custom install commands | `setup.py` `cmdclass` overrides |
 
 ## Which code is read
@@ -38,12 +39,18 @@ classes, each a rule id:
 - The files those commands run, the files *those* import, and the scripts they start
   with `child_process`, `subprocess` or a shell, up to 60 files.
 - The project's own modules that `setup.py` imports.
+- Commands inside `binding.gyp`, which npm runs when a package has no install script.
+- The main file of each installed npm package and the `__init__.py` of Python packages.
+  They run on first use. Ordinary library code lives there, so only signs that no library
+  shows count: hidden code, a remote shell, someone's private webhook.
 
 If a lockfile says a package has an install script that is not on disk, the report
 lists it as not covered. Run `npm ci --ignore-scripts` and scan again to read it.
 
-Two signs count on their own because recent worms ship this way: code processed by an
-obfuscator, and a hook that loads a bundle over 500 KB.
+Some signs count on their own because real attacks ship this way: code processed by an
+obfuscator, a large encoded block next to `eval` or `exec`, a hook that loads a bundle
+over 500 KB, Windows tools such as `rundll32`, and a `.pth` file that starts a program.
+[Evidence](../EVIDENCE.md#real-malware) shows how often this works.
 
 ## Calibration: why single signals are conservative
 

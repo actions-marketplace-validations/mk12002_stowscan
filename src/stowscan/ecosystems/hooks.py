@@ -20,6 +20,7 @@ from pathlib import Path
 from stowscan.core.models import InstallScript, PackageRef, ScanContext
 from stowscan.ecosystems.base import (
     MAX_SCRIPT_BYTES,
+    is_file,
     read_text_capped,
     rel,
     resolve_within_root,
@@ -29,6 +30,7 @@ _MAX_FILES = 60
 _MAX_DEPTH = 4
 _MAX_QUEUE = 400
 
+_SCRIPT_PATH_RE = re.compile(r"(?:\.(?:js|cjs|mjs|ts|sh|py)|/[^./]{1,80})$|^[^./]{1,80}$")
 _RUNNERS = {
     "node", "nodejs", "bun", "deno", "tsx", "ts-node",
     "sh", "bash", "zsh", "dash",
@@ -48,11 +50,17 @@ _RUNNER_LANGUAGE = {
     "python": "python", "python3": "python", "py": "python",
 }  # fmt: skip
 _JS_SUFFIXES = ("", ".js", ".cjs", ".mjs", ".ts", "/index.js")
-_NPM_RUN_RE = re.compile(r"\b(?:npm|pnpm|yarn|bun)\s+(?:run|run-script)\s+([\w:.-]+)")
+_SCRIPT_NAME_RE = re.compile(r"[\w-]{1,60}\.(?:js|cjs|mjs|sh|py)")
+_NPM_RUN_RE = re.compile(r"\b(?:npm|pnpm|yarn|bun)\s+(?:(?:run|run-script)\s+)?([\w:.-]+)")
 _SPLIT_RE = re.compile(r"[\s;&|()<>]+")
 _JS_IMPORT_RE = re.compile(
-    r"""(?:\brequire\s*\(|\bimport\s*\(|\bfrom|\bimport)\s*['"](\.{1,2}/[^'"\n]{1,200})['"]"""
+    r"""(?:\brequire\s*\(|\bimport\s*\(|\bfrom|\bimport)\s*['"](\.{1,2}(?:/[^'"\n]{0,200})?)['"]"""
 )
+# path.join(__dirname, "..", "main.js"): how a script names a file it will launch.
+_JS_JOINED_RE = re.compile(r"""\b(?:join|resolve)\s*\(\s*__dirname\s*((?:,\s*['"][^'"\n]{1,80}['"]\s*){1,6})\)""")
+_JS_STRING_RE = re.compile(r"""['"]([^'"\n]{1,80})['"]""")
+# gyp runs the command in <!(...) and <!@(...) while it reads the file.
+_GYP_COMMAND_RE = re.compile(r"<!@?\(([^()\n]{1,400})")
 
 
 # The file handed to fork("./x.js"), spawn("node", ["x.js"]), exec("node x.js").
@@ -67,7 +75,19 @@ def python_imports(source: str, path: Path) -> list[tuple[Path, str]]:
     out: that is the project's own library, and nearly all setup files read a
     version number from it."""
     names = dict.fromkeys((a or b).lstrip(".") for a, b in _PY_IMPORT_RE.findall(source))
-    return [(path.parent, f"{name}.py") for name in names if (path.parent / f"{name}.py").is_file()]
+    return [(path.parent, f"{name}.py") for name in names if is_file(path.parent / f"{name}.py")]
+
+
+def gyp_commands(source: str) -> list[str]:
+    return [m.group(1) for m in islice(_GYP_COMMAND_RE.finditer(source), _MAX_FILES)]
+
+
+def _joined(source: str) -> list[str]:
+    """Paths built from __dirname, in a script that also starts processes."""
+    if "spawn" not in source and "exec" not in source and "fork" not in source:
+        return []
+    calls = islice(_JS_JOINED_RE.finditer(source), _MAX_FILES)
+    return ["/".join(_JS_STRING_RE.findall(call.group(1))) for call in calls]
 
 
 def _spawned(source: str, language: str) -> list[str]:
@@ -83,6 +103,8 @@ def expand_npm_run(command: str, scripts: Mapping[str, object]) -> list[str]:
     for current in commands:  # grows while we iterate, bounded below
         for m in _NPM_RUN_RE.finditer(current):
             name = m.group(1)
+            if name in ("i", "ci", "install"):
+                continue  # installs packages; the project's own hooks are read anyway
             target = scripts.get(name)
             if name not in seen and isinstance(target, str) and len(commands) < _MAX_FILES:
                 seen.add(name)
@@ -95,6 +117,7 @@ def _invoked_files(command: str) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     tokens = [t.strip("\"'`") for t in _SPLIT_RE.split(command)]
     i = 0
+    command_start = next((n for n, t in enumerate(tokens) if t), 0)
     while i < len(tokens):
         token = tokens[i].replace("\\", "/")
         runner = token.rsplit("/", 1)[-1].removesuffix(".exe").lower()
@@ -109,8 +132,10 @@ def _invoked_files(command: str) -> list[tuple[str, str]]:
                 i += 1
         elif token.startswith(("./", "../")):
             out.append((token, "shell"))
-    # "$" means a shell variable: the path is unknown, not literal.
-    return [(p, lang) for p, lang in out if "$" not in p and "://" not in p]
+        elif i == 1 + command_start and _SCRIPT_NAME_RE.fullmatch(token):
+            out.append((token, _LANGUAGES.get("." + token.rsplit(".", 1)[-1], "shell")))
+    # "$" is a shell variable and "~" the home folder: neither is in the project.
+    return [(p, lang) for p, lang in out if "$" not in p and "://" not in p and not p.startswith("~")]
 
 
 def _resolve(base: Path, target: str, ctx: ScanContext) -> tuple[Path | None, bool]:
@@ -122,7 +147,7 @@ def _resolve(base: Path, target: str, ctx: ScanContext) -> tuple[Path | None, bo
             escaped = True
             continue
         try:
-            if path.is_file():
+            if is_file(path):
                 return path, False
         except OSError:
             continue
@@ -142,8 +167,8 @@ def follow(
     """Every file `command` would run from `base`, and what those import."""
     found: list[InstallScript] = []
     seen: set[Path] = set()
-    queue = [(base, target, language, 0) for target, language in _invoked_files(command)]
-    for folder, target, default, depth in queue:  # grows while we iterate, bounded below
+    queue = [(base, target, language, 0, False) for target, language in _invoked_files(command)]
+    for folder, target, default, depth, imported in queue:  # grows while we iterate, bounded below
         if len(found) >= _MAX_FILES:
             ctx.gaps.append(f"{source_file}: {origin} runs over {_MAX_FILES} files; the rest was not read")
             break
@@ -174,11 +199,13 @@ def follow(
                 origin=f"{origin} -> {target}",
                 trigger=trigger,
                 full_size=len(source),
+                imported=imported,
             )
         )
         if depth < _MAX_DEPTH:
             code = source[:MAX_SCRIPT_BYTES]
             nested: list[tuple[Path, str, str]] = []
+            imports: list[tuple[Path, str, str]] = []
             if language == "shell":
                 commands = "\n".join(ln for ln in code.splitlines() if not ln.lstrip().startswith("#"))
                 # A script runs from the package folder but may first change to its own.
@@ -188,8 +215,11 @@ def follow(
                 for file in _spawned(code, language):
                     nested += [(base, file, language), (path.parent, file, language)]
             if language == "js":
-                nested += [(path.parent, m.group(1), "js") for m in _JS_IMPORT_RE.finditer(code)]
+                imports += [(path.parent, m.group(1), "js") for m in _JS_IMPORT_RE.finditer(code)]
+                nested += [(path.parent, name, "js") for name in _joined(code) if _SCRIPT_PATH_RE.search(name)]
             elif language == "python":
-                nested += [(where, name, "python") for where, name in python_imports(code, path)]
-            queue.extend((*item, depth + 1) for item in nested[: max(0, _MAX_QUEUE - len(queue))])
+                imports += [(where, name, "python") for where, name in python_imports(code, path)]
+            following = [(*item, depth + 1, imported) for item in nested]
+            following += [(*item, depth + 1, True) for item in imports]
+            queue.extend(following[: max(0, _MAX_QUEUE - len(queue))])
     return found

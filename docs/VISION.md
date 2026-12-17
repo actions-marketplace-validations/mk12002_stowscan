@@ -35,6 +35,6 @@ language model.
 
 ## Next
 
-1. A public benchmark on real malicious samples, next to GuardDog.
-2. Signed releases with build provenance.
+1. The [malware benchmark](EVIDENCE.md) for other scanners, side by side.
+2. Reading the install scripts of Python packages from an existing environment.
 3. RubyGems, Maven and NuGet.

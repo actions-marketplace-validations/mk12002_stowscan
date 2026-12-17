@@ -35,6 +35,8 @@ flowchart TD
 - **R3-B7** — any **two of B1 (network), B2 (env harvest), B3 (credential
   access)** co-occurring in the *same* install script → effective **CRITICAL** →
   **P0**. The classic exfiltration shape.
+- A drop point (**B9**) counts as network access here, and is also enough together with
+  host reconnaissance (**B8**): sending the machine's name to a stranger.
 - **R1 + R3** — a name that imitates another and *also* acts at install time. Weak
   resemblances do not count: `node-sass` is one affix away from `sass` and downloads a
   binary, legitimately.

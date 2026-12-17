@@ -1,5 +1,20 @@
 # Checking changes and names
 
+## A package file
+
+```sh
+npm pack some-package && stowscan some-package-1.0.0.tgz
+pip download --no-deps --no-binary :all: some-package && stowscan some_package-1.0.0.tar.gz
+```
+
+This looks inside a package before it is installed. `npm pack` runs nothing from the
+package. `pip download` of a source package can run its `setup.py` to read its metadata,
+so for a suspicious one download the file from its page on PyPI instead.
+
+Stowscan reads `.tgz`, `.tar.gz`, `.whl`, `.crate` and `.zip`. It unpacks into a temporary
+folder, writes no links and nothing outside it, limits the unpacked size, and
+deletes the folder afterwards. The dependencies of the package are not downloaded.
+
 ## `stowscan diff`
 
 ```sh

@@ -24,6 +24,12 @@ CATALOG = [
         "fp_note": "A few legitimate projects use date-like or huge versions; LOW severity keeps this informational.",
     },
     {
+        "id": "R5-OUTSIDE",
+        "name": "Dependency outside the registry",
+        "description": "A published npm package depends on code from a git repository or a plain web address. No registry scans that code or can take it down. Several 2026 npm worms delivered their payload this way.",
+        "fp_note": "Rare but legal: a few packages point at a fork. None of 1,632 installed packages used for calibration did.",
+    },
+    {
         "id": "R5-DEPTH",
         "name": "Deep transitive chain",
         "description": "Unusually deep transitive nesting visible in the lockfile (npm lock v2/v3 paths).",
@@ -87,6 +93,28 @@ def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
                     ),
                 )
             )
+
+    outside = [(lp.ref, lp.outside, lp.lockfile_path, lp.line) for lp in ctx.locked if not lp.ref.source]
+    outside += [(ref, needs, manifest, 0) for ref, needs, manifest in ctx.outside]
+    told: set[str] = set()
+    for ref, needs, file_path, line in outside:
+        if not needs or ref.normalized in told:
+            continue
+        told.add(ref.normalized)
+        findings.append(
+            Finding(
+                rule_id="R5-OUTSIDE",
+                package=ref,
+                evidence=Evidence(file_path, line, ", ".join(needs)[:200]),
+                confidence=Confidence.HIGH,
+                severity=Severity.HIGH,
+                message=f"the published package '{ref.name}' pulls in code that no registry has checked",
+                remediation=(
+                    "Look at that exact commit or address before installing, and compare with an "
+                    "earlier release of the package. Recent worms spread this way."
+                ),
+            )
+        )
 
     for lp in ctx.locked:
         if lp.depth >= _DEPTH_THRESHOLD and lp.ref.normalized not in seen:

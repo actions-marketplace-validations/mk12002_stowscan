@@ -7,6 +7,7 @@ from __future__ import annotations
 from html import escape
 
 from stowscan.core.models import Priority, Report
+from stowscan.emitters.text_emitter import ai_disclaimer
 
 _CSS = """
 :root { color-scheme: light; }
@@ -74,8 +75,9 @@ def _headline(report: Report) -> str:
         return "No supply-chain findings. A clean scan is evidence, not proof."
     top = min(report.assessments, key=lambda a: (int(a.priority), a.sort_key()))
     if top.priority == Priority.P0:
+        count = report.priority_counts()["P0"]
         return (
-            f"1+ dependency at P0: '{top.package.name}' — {top.justification}. "
+            f"{count} at P0, starting with '{top.package.name}' — {top.justification}. "
             "Investigate before any install."
         )
     return (
@@ -94,6 +96,9 @@ def emit(report: Report) -> str:
     parts: list[str] = []
     parts.append(
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
+        # The report needs no script, image or request, so the browser may refuse them all.
+        "<meta http-equiv='Content-Security-Policy' "
+        "content=\"default-src 'none'; style-src 'unsafe-inline'\">"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
         f"<title>Stowscan report — {e(report.target)}</title>"
         f"<style>{_CSS}</style></head><body>"
@@ -158,6 +163,14 @@ def emit(report: Report) -> str:
         parts.append("</tbody></table></div>")
     else:
         parts.append("<p>No packages with findings.</p>")
+
+    if report.ai_review:
+        parts.append("<h2>AI review</h2>")
+        for n in report.ai_review.notes:
+            parts.append(f"<div class='finding'><strong>{e(n.package)}</strong> &middot; {e(n.verdict)}")
+            parts += [f"<p>{e(text)}</p>" for text in (n.what, n.why, n.next_step) if text]
+            parts.append("</div>")
+        parts.append(f"<p class='meta'>{e(ai_disclaimer(report.ai_review))}</p>")
 
     # Per-ecosystem breakdown
     parts.append("<h2>Per-ecosystem breakdown</h2>")
@@ -228,7 +241,7 @@ def emit(report: Report) -> str:
         "<footer class='method'><h2>Methodology &amp; limitations</h2>"
         "<p>Rules: R1 typosquatting (edit distance vs a bundled popularity "
         "corpus), R2 dependency confusion, R3 install-time behavior analysis "
-        "(B1&ndash;B8, static only), R4 lockfile integrity, R5 structural "
+        "(B1&ndash;B9, static only), R4 lockfile integrity, R5 structural "
         "signals, R6 known-malicious packages, R7 files that run when the "
         "project is opened, R8 workflow mistakes, R9 install policy. Priorities derive deterministically from severity, "
         "confidence and cross-rule corroboration; combination escalations "

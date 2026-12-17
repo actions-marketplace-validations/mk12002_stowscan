@@ -80,6 +80,12 @@ CATALOG = [
         "fp_note": "Telemetry packages do this too. MEDIUM alone; with network access it is the usual dependency-confusion beacon.",
     },
     {
+        "id": "R3-B9",
+        "name": "Known drop point",
+        "description": "Install-time code contacts a service made for receiving callbacks (oastify.com, oast.fun, webhook.site, Discord and Telegram bot hooks, tunnels, paste sites), or hides data in DNS lookups.",
+        "fp_note": "Security researchers use the same services to prove dependency confusion without harm. No published package should contact one while installing.",
+    },
+    {
         "id": "R3-CMD",
         "name": "Custom install commands (setup.py cmdclass)",
         "description": "setup.py overrides install/build commands via cmdclass; arbitrary code runs at install.",
@@ -135,7 +141,17 @@ _PATTERNS: list[_Pattern] = [
     _p(
         "R3-B1",
         r"\b(curl|wget|Invoke-WebRequest|nc)\b\s+\S",
-        "shell,js,python,rust",
+        "shell",
+        Severity.MEDIUM,
+        Confidence.MEDIUM,
+        "install-time code invokes a network download tool",
+        _REVIEW,
+    ),
+    # In other languages the word also turns up in prose, so ask for an argument.
+    _p(
+        "R3-B1",
+        r"""\b(curl|wget|Invoke-WebRequest)\b\s+(-{1,2}\w|\\?['"]?https?:|\\?['"]?[$%{]|\\?['"]\s*[+%,)]|[\w-]{1,60}(\.[\w-]{1,60}){1,6}/)|\bnc\s+(-\w|[\w.-]{1,80}\s+\d{2,5}\b)""",
+        "js,python,rust",
         Severity.MEDIUM,
         Confidence.MEDIUM,
         "install-time code invokes a network download tool",
@@ -208,7 +224,7 @@ _PATTERNS: list[_Pattern] = [
     ),
     _p(
         "R3-B3",
-        r"\bgh\s+auth\s+token|gcloud\s+(auth\s+print-|config\s+config-helper)|az\s+account\s+get-access-token|azd\s+auth\s+token|aws\s+configure\s+export-credentials|security\s+find-(generic|internet)-password|169\.254\.(169\.254|170\.2)|metadata\.google\.internal|/proc/(self|\d+|\$\w+)/(environ|mem)\b|\btrufflehog\b|-/npm/v1/tokens",
+        r"\bgh\s+auth\s+token|gcloud\s+(auth\s+print-|config\s+config-helper)|az\s+account\s+get-access-token|azd\s+auth\s+token|aws\s+configure\s+export-credentials|security\s+find-(generic|internet)-password|169\.254\.(169\.254|170\.2)|metadata\.google\.internal|/proc/(self|\d+|\$\w+)/(environ|mem)\b|/etc/(passwd|shadow)\b|\btrufflehog\b|-/npm/v1/tokens",
         "js,shell,python,rust",
         Severity.HIGH,
         Confidence.HIGH,
@@ -246,12 +262,22 @@ _PATTERNS: list[_Pattern] = [
     ),
     _p(
         "R3-B4",
-        r"\bexec\s*\(\s*(base64\.b64decode|codecs\.decode|bytes\.fromhex|compile\s*\()|eval\s*\(\s*base64\.b64decode",
+        r"""\b(exec|eval)\s*\(\s*[^\n;#]{0,120}?\b(b64decode|b85decode|b32decode|a85decode|unhexlify|fromhex|codecs\.decode|decompress|decrypt|marshal\.loads)\s*\(|__import__\s*\(\s*['"](zlib|marshal|base64|lzma|bz2)['"]\s*\)\s*\.|\bexec\s*\(\s*['"]{0,3}\s*\.join\s*\([^\n]{0,60}\bchr\b""",
         "python",
         Severity.HIGH,
         Confidence.HIGH,
         "setup.py-context code executes decoded content",
         "exec-of-decoded-content at install time is a classic loader shape; do not install without reading the decoded content.",
+    ),
+    _p(
+        "R3-B4",
+        # "http://" and "https://" in base64 always start the same way.
+        r"""['"`](aHR0cHM6Ly|aHR0cDovL)[A-Za-z0-9+/=_-]{2,}""",
+        "js,shell,python,rust",
+        Severity.HIGH,
+        Confidence.HIGH,
+        "code hides a web address in base64",
+        "An address is only encoded to keep people and scanners from seeing it. Decode it and look.",
     ),
     _p(
         "R3-B4",
@@ -283,7 +309,7 @@ _PATTERNS: list[_Pattern] = [
     # ---- B8: host reconnaissance ------------------------------------------
     _p(
         "R3-B8",
-        r"""\bos\.(hostname|userInfo|networkInterfaces)\s*\(|\b(exec|execSync|spawn|spawnSync|execFile|execFileSync|system|popen|run|check_output)\s*\(\s*\[?\s*['"](whoami|hostname|id|ifconfig|ipconfig|systeminfo)\b""",
+        r"""\bos\.(hostname|userInfo|networkInterfaces)\b|\b(exec|execSync|spawn|spawnSync|execFile|execFileSync|system|popen|run|check_output)\s*\(\s*\[?\s*['"](whoami|hostname|id|ifconfig|ipconfig|systeminfo)\b""",
         "js",
         Severity.MEDIUM,
         Confidence.MEDIUM,
@@ -298,6 +324,52 @@ _PATTERNS: list[_Pattern] = [
         Confidence.MEDIUM,
         "install-time Python identifies the machine or its user",
         _REVIEW,
+    ),
+    _p(
+        "R3-B8",
+        r"""\$\((whoami|hostname|id|uname|ifconfig|ip a)\b|`(whoami|hostname|id|uname)\b|(?<![.\w])(whoami|uname -a)\s*(\||>|&&)|%(USERNAME|COMPUTERNAME|USERDOMAIN)%|\$env:(USERNAME|COMPUTERNAME)""",
+        "shell,js,python",
+        Severity.MEDIUM,
+        Confidence.MEDIUM,
+        "install-time command identifies the machine or its user",
+        _REVIEW,
+    ),
+    # ---- B9: drop points --------------------------------------------------
+    _p(
+        "R3-B9",
+        r"""\bdns\w{0,12}\.(?:promises\.)?(?:resolve\w{0,8}|lookup)\s*\(\s*(?:['"][^'"\n]{0,80}['"]\s*\+|[\w.$]{1,60}\s*\+|`[^`\n]{0,200}\$\{)|\bdns\w{0,12}\.(?:promises\.)?resolve\w{0,8}\s*\(\s*[\w$]{1,60}\s*,""",
+        "js",
+        Severity.HIGH,
+        Confidence.MEDIUM,
+        "code assembles the names it looks up in DNS, a common way to send data out unseen",
+        "Find out what the name contains. DNS lookups pass firewalls that block other traffic.",
+    ),
+    _p(
+        "R3-B9",
+        r"""(?i)\b(oastify\.com|burpcollaborator\.net|interact\.sh|oast\.(fun|pro|live|site|online|me)|canarytokens\.(com|org)|dnslog\.cn|ceye\.io|eyes\.sh|requestbin\.(net|com)|bxss\.(in|me)|xss\.ht|0wn\.sh)\b""",
+        "js,shell,python,rust",
+        Severity.HIGH,
+        Confidence.HIGH,
+        "code reports to a callback service used for testing attacks",
+        "Treat the machine as identified to a stranger. Do not install; rotate secrets if it already ran.",
+    ),
+    _p(
+        "R3-B9",
+        r"""(?i)\bwebhook\.site\b|\bpipedream\.net\b|\bdiscord(app)?\.com/api/webhooks/|\bapi\.telegram\.org/bot|\b[\w-]{1,63}\.(ngrok\.io|ngrok-free\.app|ngrok\.app|trycloudflare\.com|serveo\.net|loca\.lt)\b|\b(pastebin\.com/raw|hastebin\.com/raw|rentry\.co/\w{1,40}/raw|transfer\.sh|gofile\.io|file\.io|anonfiles\.com|beeceptor\.com|hookdeck\.com|requestcatcher\.com|postb\.in)\b""",
+        "js,shell,python,rust",
+        Severity.HIGH,
+        Confidence.HIGH,
+        "install-time code contacts an anonymous drop or paste service",
+        "No package needs one of these to install. Read what is sent or fetched before going further.",
+    ),
+    _p(
+        "R3-B9",
+        r"(?i)discord(app)?\.com/api/(v\d{1,2}/)?webhooks/\d{15,21}/[\w-]{30,}|api\.telegram\.org/bot\d{8,11}:[\w-]{30,}|webhook\.site/[0-9a-f]{8}-[0-9a-f-]{20,30}",
+        "js,shell,python,rust",
+        Severity.HIGH,
+        Confidence.HIGH,
+        "code carries someone's private webhook address",
+        "Whatever it sends goes to one person's inbox. Do not install; rotate secrets if it already ran.",
     ),
     # ---- B5: payload drop -------------------------------------------------
     _p(
@@ -320,10 +392,37 @@ _PATTERNS: list[_Pattern] = [
         "install-time code spawns a shell",
         _REVIEW,
     ),
+    _p(
+        "R3-B5",
+        r"/dev/tcp/|\bbash\s+-i\b|\bnc(at)?\s+(-\w+\s+){0,4}-\w*e\b|\.pipe\s*\(\s*\w{1,30}\.stdin\b[^\n]{0,80}\n?[^\n]{0,80}\.stdout\.pipe\s*\(|\bos\.dup2\s*\(\s*\w{1,30}\.fileno\(\)\s*,\s*[012]\s*\)",
+        "js,shell,python,rust",
+        Severity.HIGH,
+        Confidence.HIGH,
+        "code opens a remote shell",
+        "This hands control of the machine to someone else. Do not install.",
+    ),
+    _p(
+        "R3-B5",
+        r"""(?i)\b(rundll32|regsvr32|mshta|bitsadmin|certutil\s+-(urlcache|decode)|schtasks\s*/create)\b|\brund['"]\s*\+\s*['"]ll32|powershell(\.exe)?['"\s,]{1,6}[^\n]{0,80}-(e|en|enc|encodedcommand)['"\s]|-windowstyle['"\s,]{1,6}hidden""",
+        "js,shell,python,rust",
+        Severity.HIGH,
+        Confidence.HIGH,
+        "install-time code runs a Windows tool that attackers use to launch payloads",
+        "No package needs this to install. Do not install.",
+    ),
+    _p(
+        "R3-B5",
+        r"detached\s*:\s*(true|!0)|creationflags\s*=\s*[^\n]{0,60}(DETACHED_PROCESS|CREATE_NO_WINDOW|0x08000000)|start_new_session\s*=\s*True|\bnohup\s+\S",
+        "js,shell,python",
+        Severity.MEDIUM,
+        Confidence.MEDIUM,
+        "install-time code leaves a process running in the background",
+        _REVIEW,
+    ),
     # ---- B6: persistence gestures -----------------------------------------
     _p(
         "R3-B6",
-        r"""\.(bashrc|zshrc|bash_profile|profile)\b|crontab\s|/etc/cron|LaunchAgents|systemd[/\\]system|\.config[/\\]autostart|Start Menu[/\\\\]+Programs[/\\\\]+Startup|CurrentVersion[/\\\\]+Run""",
+        r"""\.(bashrc|zshrc|bash_profile)\b|[/~'"`]\.profile\b|crontab\s|/etc/cron|LaunchAgents|systemd[/\\](system|user)|systemctl\s+(--user\s+)?(enable|start|daemon-reload)|launchctl\s+(load|bootstrap)|\.config[/\\]autostart|Start Menu[/\\\\]+Programs[/\\\\]+Startup|CurrentVersion[/\\\\]+Run""",
         "js,shell,python,rust",
         Severity.HIGH,
         Confidence.MEDIUM,
@@ -332,14 +431,21 @@ _PATTERNS: list[_Pattern] = [
     ),
 ]
 
-# The one HIGH-severity pattern specific enough to judge ordinary library code.
-_EXEC_DECODED = next(p for p in _PATTERNS if "executes decoded content" in p.message)
+# Python runs __init__ modules on every import, so ordinary library code lives
+# there. Only patterns that no library has a reason for may judge it.
+_AT_IMPORT = tuple(
+    p
+    for p in _PATTERNS
+    if p.severity == Severity.CRITICAL
+    or any(text in p.message for text in ("executes decoded content", "web address in base64", "callback service", "private webhook address", "opens a remote shell"))
+)
 
-# Entropy heuristic (B4): short scripts whose long string literals average
-# high Shannon entropy. Literals with spaces in them are prose, not payloads.
-_STRING_LITERAL_RE = re.compile(r"""['"]([^'"\s]{20,})['"]""")
+# An imported library may well be able to do this; only the hook doing it counts.
+_IN_THE_HOOK_ONLY = "leaves a process running in the background"
+
+# Entropy heuristic (B4). Literals with spaces in them are prose, not payloads.
+_STRING_LITERAL_RE = re.compile(r"""['"]([^'"\s]{80,})['"]""")
 _ENTROPY_THRESHOLD = 4.7  # bits/char; English text ~4.1, random base64 ~5.9
-_ENTROPY_MIN_TOTAL = 200  # only consider scripts with enough literal content
 _ENTROPY_MAX_SCRIPT = 4000  # "short script" scope
 
 # javascript-obfuscator renames everything to _0x1a2b3c; people do not.
@@ -348,8 +454,17 @@ _OBFUSCATOR_MIN = 20
 # Install hooks are short. A bundle this size cannot be reviewed, and is how
 # recent worms ship.
 _HUGE_HOOK_BYTES = 500_000
-# Python runs __init__ modules on every import, so ordinary library code lives
-# there. _scan_script judges it by the two "runs downloaded code" patterns only.
+
+
+# A packed program: an encoded block of this size next to exec or eval.
+# AGFzbQ is the start of every WebAssembly module, which bundlers embed like this.
+_RUNS_TEXT_RE = re.compile(r"(?<![\w.])(exec|eval)\s*\(")
+_PACKED_RE = re.compile(r"""['"](?!AGFzbQ)(?:[A-Za-z0-9+/=_-]{2000}|[\d ,]{2000})|(?:\\(?:x[0-9a-fA-F]{2}|[0-7]{2,3})){120}""")
+
+# What a .pth file has no reason to do. Legitimate ones import a module and call it.
+_PTH_ACTS_RE = re.compile(
+    r"\b(exec|eval|compile)\s*\(|\b(urlopen|urlretrieve|b64decode)\b|\.(run|Popen|call|check_output|system|popen)\s*\("
+)
 
 
 def shannon_entropy(s: str) -> float:
@@ -496,7 +611,14 @@ def _snippet(source: str, index: int) -> str:
     end = source.find("\n", index)
     if end == -1:
         end = len(source)
+    if end - start > 400 and index - start > 60:  # minified: show the match, not the start
+        return "…" + source[index - 30 : min(end, index + 170)].strip()
     return source[start:end].strip()[:200]
+
+
+def _worded(message: str, trigger: str) -> str:
+    """`install-time code ...` is wrong for code that an editor or an import starts."""
+    return message if trigger == "install" else message.replace("install-time", "auto-run", 1)
 
 
 def _whole_script(
@@ -507,9 +629,10 @@ def _whole_script(
     snippet: str,
     message: str,
     remediation: str,
+    rule_id: str = "R3-B4",
 ) -> Finding:
     return Finding(
-        rule_id="R3-B4",
+        rule_id=rule_id,
         package=script.package,
         evidence=Evidence(script.file_path, script.line_offset or 1, snippet),
         confidence=confidence,
@@ -528,7 +651,9 @@ def _scan_script(script: InstallScript) -> list[Finding]:
     for pat in _PATTERNS:
         if script.language not in pat.languages:
             continue
-        if import_time and (pat.rule_id != "R3-B4" or pat.severity < Severity.CRITICAL) and pat is not _EXEC_DECODED:
+        if import_time and pat not in _AT_IMPORT:
+            continue
+        if script.imported and pat.message.endswith(_IN_THE_HOOK_ONLY):
             continue
         for m in pat.regex.finditer(script.source):
             if _in_comment(script.source, m.start(), script.language):
@@ -551,15 +676,32 @@ def _scan_script(script: InstallScript) -> list[Finding]:
                     ),
                     confidence=pat.confidence,
                     severity=pat.severity,
-                    message=f"{pat.message} (origin: {script.origin})",
+                    message=f"{_worded(pat.message, script.trigger)} (origin: {script.origin})",
                     remediation=pat.remediation,
                     content_hash=digest,
                 )
             )
             break  # one finding per pattern per script keeps output readable
 
-    if import_time:
-        return findings
+    packed = _PACKED_RE.search(script.source) if _RUNS_TEXT_RE.search(script.source) else None
+    if packed and script.language in ("js", "python") and not any(f.severity >= Severity.HIGH for f in findings):
+        findings.append(
+            _whole_script(
+                script, digest, Severity.HIGH, Confidence.HIGH, _snippet(script.source, packed.start())[:60],
+                "code carries a large encoded block and a call that executes text",
+                "This is how packed malware looks. Do not install without knowing what the block decodes to.",
+            )
+        )  # fmt: skip
+    if script.file_path.endswith(".pth") and (acts := _PTH_ACTS_RE.search(script.source)):
+        findings.append(
+            _whole_script(
+                script, digest, Severity.HIGH, Confidence.HIGH, _snippet(script.source, acts.start()),
+                "a Python startup file downloads, decodes or launches code every time Python starts",
+                "A .pth file should only add folders to the import path. Delete the environment and "
+                "rotate the secrets this machine can read.",
+                rule_id="R3-B5",
+            )
+        )  # fmt: skip
 
     obfuscated = sum(1 for _ in islice(_OBFUSCATOR_RE.finditer(script.source), _OBFUSCATOR_MIN))
     if obfuscated >= _OBFUSCATOR_MIN:
@@ -567,10 +709,12 @@ def _scan_script(script: InstallScript) -> list[Finding]:
             _whole_script(
                 script, digest, Severity.HIGH, Confidence.HIGH,
                 f"{_OBFUSCATOR_MIN}+ identifiers like _0x1a2b3c",
-                "install-time JS was processed by an obfuscator",
-                "Legitimate packages have no reason to obfuscate an install hook; do not install.",
+                "JS was processed by an obfuscator",
+                "A package has no honest reason to hide its code this way; do not install.",
             )
         )  # fmt: skip
+    if import_time:
+        return findings
     size = max(script.full_size, len(script.source))
     if size > _HUGE_HOOK_BYTES:
         findings.append(
@@ -585,44 +729,30 @@ def _scan_script(script: InstallScript) -> list[Finding]:
     # Decoded-payload magic-byte inspection (stronger than entropy).
     findings.extend(_scan_decoded_payloads(script))
 
-    # Entropy heuristic, scoped to short scripts.
-    if len(script.source) <= _ENTROPY_MAX_SCRIPT and not script.file_path.endswith(".gyp"):
-        literals = [m.group(1) for m in _STRING_LITERAL_RE.finditer(script.source)]
-        blob = "".join(literals)
-        if len(blob) >= _ENTROPY_MIN_TOTAL:
-            entropy = shannon_entropy(blob)
-            if entropy >= _ENTROPY_THRESHOLD and not any(
-                f.rule_id == "R3-B4" for f in findings
-            ):
+    # One long random-looking string in a short script. Judged per string: many
+    # ordinary words joined together look random too.
+    if len(script.source) <= _ENTROPY_MAX_SCRIPT and not any(f.rule_id == "R3-B4" for f in findings):
+        for m in _STRING_LITERAL_RE.finditer(script.source):
+            entropy = shannon_entropy(m.group(1))
+            if entropy >= _ENTROPY_THRESHOLD and "/" not in m.group(1)[:8]:
                 findings.append(
-                    Finding(
-                        rule_id="R3-B4",
-                        package=script.package,
-                        evidence=Evidence(
-                            file_path=script.file_path,
-                            line=script.line_offset or 1,
-                            snippet=f"string-literal entropy {entropy:.2f} bits/char over {len(blob)} chars",
-                        ),
-                        confidence=Confidence.LOW,
-                        severity=Severity.HIGH,
-                        message=(
-                            "short install script carries abnormally "
-                            "high-entropy string content (origin: "
-                            f"{script.origin})"
-                        ),
-                        remediation=(
-                            "High-entropy literals in a short install script "
-                            "suggest packed or encoded content; read it "
-                            "before installing."
-                        ),
-                        content_hash=digest,
+                    _whole_script(
+                        script, digest, Severity.HIGH, Confidence.LOW,
+                        f"string-literal entropy {entropy:.2f} bits/char over {len(m.group(1))} chars",
+                        "short install script carries a long random-looking string",
+                        "Packed or encoded content looks like this. Read it before installing.",
                     )
-                )
+                )  # fmt: skip
+                break
     return findings
 
 
 def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
-    findings: list[Finding] = []
+    # A file often runs from two hooks (preinstall and postinstall). Say it once.
+    findings: dict[tuple, Finding] = {}
     for script in ctx.install_scripts:
-        findings.extend(_scan_script(script))
-    return findings
+        for f in _scan_script(script):
+            message = f.message.partition(" (origin:")[0]
+            key = (f.package, f.rule_id, message, f.evidence.file_path, f.evidence.line, f.evidence.snippet)
+            findings.setdefault(key, f)
+    return list(findings.values())

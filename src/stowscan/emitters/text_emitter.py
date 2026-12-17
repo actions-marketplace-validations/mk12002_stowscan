@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from stowscan.core.models import Finding, Priority, Report
+from stowscan.core.models import AiReview, Finding, Priority, Report
 
 _COLORS = {
     Priority.P0: "\033[1;97;41m",
@@ -42,12 +42,23 @@ def headline(report: Report) -> str:
     return f"{report.project_score}/100{suffix}"
 
 
+def ai_disclaimer(review: AiReview) -> str:
+    return (
+        f"AI lines were written by {clean(review.model)} ({review.provider}). They can be wrong, "
+        "and did not change any priority or the score."
+    )
+
+
+def _count(number: int, one: str, many: str = "") -> str:
+    return f"{number} {one if number == 1 else many or one + 's'}"
+
+
 def summary_line(report: Report) -> str:
     stats = report.stats
     scanned = stats.get("locked", 0) or stats.get("declared", 0)
-    parts = [f"{scanned} dependencies", f"{stats.get('scripts', 0)} auto-run scripts"]
+    parts = [_count(scanned, "dependency", "dependencies"), _count(stats.get("scripts", 0), "auto-run script")]
     if stats.get("installed"):
-        parts.append(f"{stats['installed']} installed packages")
+        parts.append(_count(stats["installed"], "installed package"))
     return f"{', '.join(parts)} in {', '.join(report.ecosystems_scanned)}"
 
 
@@ -63,6 +74,7 @@ def emit(report: Report, color: bool = False, verbose: bool = False) -> str:
     for f in report.findings:
         by_package[f.package.sort_key()].append(f)
 
+    notes = {n.package: n for n in report.ai_review.notes} if report.ai_review else {}
     shown = report.assessments if verbose else report.assessments[:_MAX_PACKAGES]
     for a in shown:
         badge = paint(_COLORS[a.priority], f" {a.priority} {_LABELS[a.priority]} ")
@@ -77,7 +89,11 @@ def emit(report: Report, color: bool = False, verbose: bool = False) -> str:
             detail = f"{where(f)}  {f.evidence.snippet[:100]}".rstrip()
             out.append(paint(_DIM, f"    {'':12} {clean(detail)}"))
         worst = max(findings, key=lambda f: (f.severity, f.confidence))
-        out += [f"    {'fix':12} {clean(worst.remediation)}", ""]
+        out.append(f"    {'fix':12} {clean(worst.remediation)}")
+        if note := notes.get(a.package.name):
+            out.append(f"    {'AI':12} {paint(_BOLD, note.verdict)}: {clean(note.what)}")
+            out += [f"    {'':12} {clean(text)}" for text in (note.why, note.next_step) if text]
+        out.append("")
     if len(shown) < len(report.assessments):
         out += [f"... and {len(report.assessments) - len(shown)} more; use -v to list them all", ""]
 
@@ -93,6 +109,8 @@ def emit(report: Report, color: bool = False, verbose: bool = False) -> str:
     if report.coverage != "none":
         counts = report.priority_counts()
         out.append("  ".join(f"{p} {n}" for p, n in counts.items()) + f"  |  {summary_line(report)}")
+    if report.ai_review:
+        out.append(ai_disclaimer(report.ai_review))
     if report.findings:
         out.append("run `stowscan explain RULE` for what a rule means and when it is wrong")
     return "\n".join(out) + "\n"
@@ -101,7 +119,7 @@ def emit(report: Report, color: bool = False, verbose: bool = False) -> str:
 def _change_lines(report: Report) -> list[str]:
     changes = report.changes or []
     if not changes:
-        return ["No locked package changed.", ""]
+        return ["No package version was added, removed or changed.", ""]
     marks = {"added": "+", "removed": "-", "changed": "~"}
     lines = [f"{len(changes)} locked package(s) changed"]
     for c in changes[:_MAX_CHANGES]:

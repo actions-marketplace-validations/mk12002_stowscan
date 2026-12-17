@@ -42,9 +42,13 @@ modes are specific:
   is a vulnerability. See [tests/test_security.py](tests/test_security.py).
 - **Code execution** — Stowscan is static-only; scanned code is **never
   executed**. Any path that executes, `eval`s, or imports scanned content is a
-  critical vulnerability.
-- **Network access during a scan** — only `stowscan update` may use the network.
-  Any other command that does is a vulnerability.
+  critical vulnerability. So is a setting in the project, such as its git configuration,
+  that makes Stowscan start a program.
+- **Network access during a scan** — only `stowscan update` and `--ai` may
+  use the network. Anything else that does is a vulnerability.
+- **AI review** — an answer that changes a priority or an exit code, a key or a known kind
+  of secret that leaves the machine where it should not, or a setting in the scanned
+  project that turns the review on.
 - **A project that silences its own scan** — for example through its
   `.gitignore`, a `stowscan.toml` or a crafted name that rewrites the terminal.
 - **MCP output that carries instructions** — file contents from a scanned project
@@ -67,10 +71,14 @@ documents its false-positive modes on purpose.
   attack surface; Stowscan is standard-library only. This is enforced by
   `dependencies = []` in [pyproject.toml](pyproject.toml).
 - **Offline, static, deterministic.** No network during a scan (a test checks that
-  only `update.py` imports networking), no execution of scanned code, same input → byte-identical output (apart from a single report
-  timestamp).
+  only `update.py` and `ai.py` import networking), no execution of scanned code, same input →
+  byte-identical output, apart from one report timestamp.
 - **Defensive parsing.** All reads are size-capped and root-confined; malformed
   input yields a LOW finding, never a crash.
+- **Attacked on purpose.** The [evidence page](docs/EVIDENCE.md#attacks-on-stowscan-itself)
+  lists what was tried, including the attacks that worked before they were fixed.
+- **Verifiable releases.** GitHub Actions are pinned to exact commits, and each release
+  carries a build attestation that `gh attestation verify` can check.
 - **An inert repository.** Stowscan detects malware; the repo contains none.
   Every fixture is a benign mimic, enforced by
   [tests/test_inertness_guard.py](tests/test_inertness_guard.py).

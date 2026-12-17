@@ -59,7 +59,7 @@ def test_requirements_syntax(tmp_path):
         },
     )
     declared = _declared(ctx)
-    assert set(declared) == {"requests", "flask", "urllib3", "direct", "edited", "bare.git", "rich"}
+    assert set(declared) == {"requests", "flask", "urllib3", "direct", "edited", "bare", "rich"}
     assert declared["requests"].version == "==2.32.0"
     assert declared["flask"].version == ">=3.0"
     assert declared["direct"].source == "url"

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from stowscan.core.models import Finding, Report
-from stowscan.emitters.text_emitter import clean, headline, summary_line, where
+from stowscan.emitters.text_emitter import ai_disclaimer, clean, headline, summary_line, where
 
 _MAX_ROWS = 50
 _MAX_CHANGES = 200
@@ -23,7 +23,13 @@ def _text(value: str) -> str:
 
 
 def _code(value: str) -> str:
-    return "`" + clean(value).replace("`", "'").replace("|", "\\|") + "`"
+    """Untrusted text as code. Markdown has no safe way to put a pipe or a backtick
+    in a code span inside a table, so those values are spelled out in HTML."""
+    text = clean(value)
+    if not any(c in text for c in "`|\\"):
+        return f"`{text}`"
+    safe = "".join(c if c.isalnum() or c in " -./:" else f"&#{ord(c)};" for c in text)
+    return f"<code>{safe}</code>"
 
 
 def emit(report: Report) -> str:
@@ -50,6 +56,12 @@ def emit(report: Report) -> str:
     elif report.coverage != "none":
         out += ["No new findings." if report.changes is not None else "No findings.", ""]
 
+    if report.ai_review:
+        out += ["**AI review**", ""]
+        for n in report.ai_review.notes:
+            parts = " ".join(_text(t) for t in (n.what, n.why, n.next_step) if t)
+            out.append(f"- {_code(n.package)} **{n.verdict}**: {parts}")
+        out += ["", _text(ai_disclaimer(report.ai_review)), ""]
     if report.changes:
         out += [f"<details><summary>{len(report.changes)} locked package(s) changed</summary>", ""]
         out += ["| Package | Before | After |", "|---|---|---|"]

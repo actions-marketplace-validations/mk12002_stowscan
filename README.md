@@ -7,18 +7,28 @@ packages, typosquats, dependency confusion, malicious install scripts, tampered
 lockfiles, and files that run code the moment you open the folder. It covers
 **npm, PyPI, Go and Cargo**.
 
+**Tested on 1,200 real malicious packages it had not been tuned on, with its
+known-malware list switched off.** Of those that run code at install, it stopped 95% of
+hijacked npm packages, 85% of malicious npm packages and 84% of malicious PyPI packages.
+Among 737 popular clean packages it raised 7 such alarms.
+[See the evidence and its limits](docs/EVIDENCE.md).
+
+**Then pointed at 6,687 newly published packages.** It gave one the top alarm, P0. That
+one was real malware, [nine hours old](docs/EVIDENCE.md#newly-published-packages).
+
 <p>
   <a href="https://github.com/mk12002/stowscan/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mk12002/stowscan/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
   <img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20deps-0-brightgreen">
+  <a href="https://scorecard.dev/viewer/?uri=github.com/mk12002/stowscan"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/mk12002/stowscan/badge"></a>
   <img alt="Network during a scan: none" src="https://img.shields.io/badge/network%20during%20scan-none-brightgreen">
 </p>
 
-![Terminal output of a scan that stops a build](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/terminal.svg)
+![Four real runs: the Nx attack of August 2025, a swapped lockfile URL, a folder that runs code when opened, and misspelled package names](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/demo.svg)
 
-- **Offline.** A scan never uses the network, so it works in air-gapped CI and
-  sends nothing about your project anywhere.
+- **Offline.** It works in air-gapped CI and sends nothing about your project anywhere,
+  unless you ask for an [AI review](docs/guide/ai.md).
 - **Static.** Scanned code is read, never run.
 - **No dependencies.** Python's standard library only.
 - **Honest.** It lists what it could not read instead of reporting a clean score.
@@ -39,11 +49,24 @@ without installing anything.
 ```sh
 stowscan                              # scan this folder
 stowscan path/to/project              # scan another one
+stowscan some-package-1.0.0.tgz       # look inside a package before installing it
 stowscan diff origin/main             # only what this branch introduces
 stowscan check npm lodash expresz     # judge names before you install them
 stowscan explain R4-MISMATCH          # what a rule means, and when it is wrong
-stowscan update                       # fetch newer malware data (the only online command)
+stowscan update                       # fetch newer malware data (uses the network)
 ```
+
+`npm pack NAME` or `pip download --no-deps NAME` fetches a package without installing
+it. Wheels, `.tar.gz`, `.crate` and `.zip` files work too.
+
+**A pull request swaps one URL in a lockfile.** No version changes, so a review would
+miss it:
+
+![stowscan diff reports P0: the entry for lodash installs another package](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/demo-diff.svg)
+
+**A folder runs code when you open it** in VS Code or a coding agent:
+
+![Scan of a hostile folder: two files start a script without asking, both P0](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/demo-open.svg)
 
 ### In pull requests
 
@@ -56,7 +79,7 @@ jobs:
   stowscan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: mk12002/stowscan@v0.2.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
@@ -81,15 +104,30 @@ claude mcp add stowscan -- stowscan mcp
 
 Setup for other clients is in [Coding agents](docs/guide/agents.md).
 
+### With an AI review, if you want one
+
+The explanations in a report are written by hand, one per rule. No AI is involved
+unless you add `--ai` with a provider of your choice:
+
+```sh
+stowscan package.tgz --ai openai:MODEL       # or anthropic, gemini, openrouter, azure, groq, mistral, deepseek
+stowscan package.tgz --ai ollama:MODEL       # runs on your computer; nothing leaves it
+stowscan package.tgz --ai openai --ai-preview   # show what would be sent, and send nothing
+```
+
+The model explains what the code does. It can never change a priority or pass a gate,
+because malware can contain text written to fool it. Details are in
+[AI review](docs/guide/ai.md).
+
 ## What it finds
 
 | Rule | Finds |
 |---|---|
 | **R1** Typosquats | Names one slip away from a popular package, look-alike characters, and aliases that hide another package |
 | **R2** Dependency confusion | Internal names that can resolve publicly, and unsafe extra indexes |
-| **R3** Install-time behavior | Install scripts, and the files they load, that use the network, collect secrets, hide code, drop programs or persist |
+| **R3** Install-time behavior | Install scripts, and the files they load, that use the network, collect secrets, hide code, drop programs, persist or report to a stranger's inbox |
 | **R4** Lockfile integrity | Entries that install a different package than they claim, odd registries, missing hashes, unpinned git sources, drift |
-| **R5** Structure | Implausible versions and very deep dependency chains |
+| **R5** Structure | Published packages that pull code from outside the registry, implausible versions and very deep chains |
 | **R6** Known malware | Names and versions in public malicious-package datasets (52,000 names included) |
 | **R7** Runs when opened | VS Code tasks, agent hooks, dev containers and MCP servers that start by themselves; hidden text in agent instructions |
 | **R8** Workflow mistakes | The GitHub Actions errors behind real package compromises |
@@ -145,6 +183,8 @@ The same options work for `scan` and `diff`.
 | `--ignore-rule RULE` | Drop one rule (`R4-HASH`) or a whole family (`R4`); repeatable |
 | `--ecosystems LIST` | Subset of `npm,pypi,go,cargo,repo` |
 | `--corpus DIR` | Your own popular-package lists |
+| `--ai PROVIDER:MODEL` | Let a model explain the findings; never changes the result |
+| `--ai-preview` | With `--ai`: show what would be sent, and send nothing |
 | `--quiet`, `-v` | Less or more output |
 
 `scan` also takes `--write-baseline FILE`, `--no-installed` and
@@ -153,19 +193,29 @@ The same options work for `scan` and `diff`.
 
 ## How well does it work?
 
-Measured on this version. The [calibration page](docs/CALIBRATION.md) has the
-method, the limits and the commands to repeat it.
+Measured on this version. [Evidence](docs/EVIDENCE.md) has the method, the limits and
+the commands to repeat it.
 
+| Held-out packages that run code at install | Packages | Rated P0 or P1 | Any finding |
+|---|---:|---:|---:|
+| npm, hijacked | 313 | 95% | 99% |
+| npm, malicious from the start | 237 | 85% | 91% |
+| PyPI, malicious from the start | 370 | 84% | 91% |
+
+One hijacking campaign can reuse a payload a hundred times. Counting each payload once,
+the first row drops to 56% at P0 or P1, and 94% with any finding. Packages that do
+nothing at install are harder: over all samples the three rows are 81%, 57% and 78%.
+
+- **False alarms on clean packages:** 7 of 737 popular packages were rated P0 or P1.
 - **False alarms on names:** of 12,000 popular packages the name matcher had never
   seen, 15 (0.13%) were rated serious enough to fail a build at P1.
 - **False alarms on install scripts:** among 1,594 npm packages installed from the
   registry, none was P0 and three were P1. All three download a program while
   installing.
+- **Real projects:** none of 30 well-known repositories has a P0.
 - **Speed:** about 0.6 seconds for a lockfile with 5,000 packages.
 
-There is **no independent measurement of how much real malware it catches** yet.
-The tests prove each rule fires on harmless imitations of known attacks, which is
-not the same thing.
+No other scanner was run on the same files, so this is not a ranking.
 
 ## Limits
 
@@ -175,6 +225,8 @@ not the same thing.
   counts, because those need the network.
 - It does not look for CVEs. Use it next to `npm audit`, `pip-audit` or
   OSV-Scanner.
+- It reads code that runs at install, when Python starts, or when a package is first
+  imported, not every file of a package.
 - Install scripts are read only from `node_modules`. To check dependencies before
   they run, use `npm ci --ignore-scripts`, then `stowscan scan`.
 - RubyGems, Maven, Gradle, NuGet, Composer and others are detected and listed as
@@ -200,8 +252,9 @@ More in [`examples/`](examples/).
 ## Documentation
 
 - Guides: [CI](docs/guide/ci.md), [configuration](docs/guide/configuration.md),
-  [diff and check](docs/guide/diff-and-check.md), [coding agents](docs/guide/agents.md)
-- [Rule reference](docs/rules.md), [calibration](docs/CALIBRATION.md),
+  [diff and check](docs/guide/diff-and-check.md), [coding agents](docs/guide/agents.md),
+  [AI review](docs/guide/ai.md), [hunting for new malware](docs/guide/hunting.md)
+- [Evidence](docs/EVIDENCE.md), [rule reference](docs/rules.md), [calibration](docs/CALIBRATION.md),
   [comparison](docs/COMPARISON.md), [vision](docs/VISION.md)
 - [Architecture](docs/architecture/overview.md), [threat model](docs/THREAT_MODEL.md),
   [security policy](SECURITY.md)
@@ -212,8 +265,8 @@ and [a test](tests/test_inertness_guard.py) enforces that.
 
 ## Roadmap
 
-1. A public benchmark against GuardDog on real malicious samples.
-2. Signed releases with build provenance.
+1. The same benchmark for other scanners, side by side.
+2. Reading the install scripts of Python packages from an existing environment.
 3. RubyGems, Maven and NuGet.
 
 ## License

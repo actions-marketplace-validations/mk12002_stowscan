@@ -32,6 +32,7 @@ def make_locked(
     depth: int = 1,
     install_script: bool = False,
     alias: str = "",
+    outside: tuple[str, ...] = (),
 ) -> LockedPackage:
     return LockedPackage(
         ref=PackageRef(
@@ -50,7 +51,24 @@ def make_locked(
         line=line,
         depth=depth,
         has_install_script=install_script,
+        outside=outside,
     )
+
+
+_OUTSIDE_RE = re.compile(
+    r"(?!https://registry\.(?:npmjs\.org|yarnpkg\.com)/)"
+    r"(?:(?:git|github|gitlab|bitbucket|gist|https?|ssh)(?:\+[a-z]{1,10})?:\S|[\w-][\w.-]{0,60}/[\w.-]{1,100}(?:#|$))"
+)
+
+
+def outside_registry(meta: dict[str, Any]) -> tuple[str, ...]:
+    """Dependencies of a published package that come from git or a plain address."""
+    found = []
+    for group in ("dependencies", "optionalDependencies"):
+        needs = meta.get(group)
+        if isinstance(needs, dict):
+            found += [f"{name}: {spec}" for name, spec in needs.items() if _OUTSIDE_RE.match(str(spec))]
+    return tuple(sorted(set(found)))
 
 
 def split_locator(locator: str) -> tuple[str, str]:
@@ -76,6 +94,7 @@ def parse_package_lock(text: str, lock: str) -> Iterator[LockedPackage]:
             depth,
             bool(meta.get("hasInstallScript")),
             alias,
+            outside_registry(meta),
         )
 
     packages = data.get("packages")

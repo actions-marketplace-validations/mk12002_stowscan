@@ -54,7 +54,8 @@ CATALOG = [
 
 _STANDARD_REGISTRY_HOSTS = {
     "npm": {"registry.npmjs.org", "registry.yarnpkg.com"},
-    "pypi": {"pypi.org", "files.pythonhosted.org"},
+    # PyTorch publishes its CPU and CUDA builds only on its own index.
+    "pypi": {"pypi.org", "files.pythonhosted.org", "download.pytorch.org", "download-r2.pytorch.org"},
     "go": {"proxy.golang.org", "sum.golang.org"},
     "cargo": {"crates.io", "static.crates.io", "index.crates.io"},
 }
@@ -67,7 +68,7 @@ _CARGO_STANDARD_SOURCES = (
 _IP_HOST_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 _SIMPLE_RANGE_RE = re.compile(r"^[\^~=v\s]*(\d+)(?:\.[\dx*]+){0,2}(?:[-+][\w.+-]*)?$")
 _MAJOR_RE = re.compile(r"(\d+)")
-_COMMIT_RE = re.compile(r"[#@]([0-9a-f]{40}|[0-9a-f]{64})\b")
+_COMMIT_RE = re.compile(r"(?:[#@]|/archive/)([0-9a-f]{40}|[0-9a-f]{64})\b|#sha256=[0-9a-f]{64}\b")
 _NPM_TARBALL_RE = re.compile(r"/((?:@[^/]+/)?[^/]+)/-/([^/?#]+)\.tgz")
 _MIRROR_MIN_PACKAGES = 3
 
@@ -128,7 +129,7 @@ def _drift(ctx: ScanContext) -> Iterator[Finding]:
     seen: set[tuple[str, str]] = set()
     for dep in ctx.declared:
         folder = _folder(dep.declared_in)
-        if folder not in locked or (folder, dep.normalized) in seen:
+        if folder not in locked or (folder, dep.normalized) in seen | ctx.unlocked:
             continue
         if dep.ecosystem != ctx.ecosystem or dep.version == "v0.0.0":
             continue  # Go's placeholder for a module that lives in this repo
@@ -268,6 +269,7 @@ def _registry_host(lp: LockedPackage) -> str:
 
 def _registries(ctx: ScanContext, corpus: Corpus) -> Iterator[Finding]:
     standard = _STANDARD_REGISTRY_HOSTS.get(ctx.ecosystem, set())
+    chosen = {(d.normalized, url_host(d.resolved_from)) for d in ctx.declared if d.source}
     odd: dict[str, list[LockedPackage]] = defaultdict(list)
     hosts: Counter[str] = Counter()
     for lp in ctx.locked:
@@ -288,6 +290,8 @@ def _registries(ctx: ScanContext, corpus: Corpus) -> Iterator[Finding]:
             yield _registry_finding(
                 lp, host, f"'{lp.ref.name}' resolves from an IP-literal host: {url}", Confidence.HIGH
             )
+        elif (lp.ref.normalized, host) in chosen:
+            continue  # the manifest asks for this very address: R4-SOURCE covers it
         elif not url.startswith(_CARGO_STANDARD_SOURCES) and host not in standard:
             odd[host].append(lp)
 
@@ -331,13 +335,15 @@ def _registry_finding(lp: LockedPackage, host: str, message: str, confidence: Co
 
 
 def _sources(ctx: ScanContext) -> Iterator[Finding]:
-    locked_git = {lp.ref.normalized for lp in ctx.locked if lp.ref.source == "git"}
+    locked_exactly = {
+        lp.ref.normalized for lp in ctx.locked if lp.ref.source == "git" or (lp.ref.source and lp.integrity)
+    }
     for dep in ctx.declared:
         if not dep.source:
             continue
         url = dep.resolved_from
-        insecure = re.match(r"(git\+)?http://|git://", url)
-        pinned = bool(_COMMIT_RE.search(url)) or (dep.source == "git" and dep.normalized in locked_git)
+        insecure = re.match(r"(\w{1,8}\+)?(http|git)://", url)
+        pinned = bool(_COMMIT_RE.search(url)) or dep.normalized in locked_exactly
         if insecure:
             severity, what = Severity.HIGH, "over an unencrypted connection"
         elif pinned:

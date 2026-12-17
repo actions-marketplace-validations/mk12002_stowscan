@@ -14,7 +14,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: mk12002/stowscan@v0.2.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
@@ -57,7 +57,7 @@ permissions:
   contents: read
   security-events: write
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: mk12002/stowscan@v0.2.0
     id: stowscan
     with:

@@ -46,7 +46,8 @@ may do worse. A further 233 installed Python packages gave no findings.
 
 ## Real projects
 
-The manifests and lockfiles in the top folder of 12 well-known projects:
+None of 30 complete repositories has a P0; see [Evidence](EVIDENCE.md#well-known-projects).
+An earlier check covered the manifests and lockfiles in the top folder of 12 projects:
 
 | Result | Projects |
 |---|---|
@@ -61,10 +62,8 @@ python benchmarks/run_calibration.py path/to/project another/project
 
 ## What this does not show
 
-How much real malware Stowscan catches. The test suite proves that each rule fires on
-harmless imitations of known attacks. That shows the rules work as designed, not how
-they do against an attacker who adapts. Measuring that needs a public set of real
-malicious packages and a comparison with other tools, which has not been done.
+How much real malware Stowscan catches. [Evidence](EVIDENCE.md#real-malware) measures
+that, along with false alarms on another 737 clean packages.
 
 ## Report a false alarm
 

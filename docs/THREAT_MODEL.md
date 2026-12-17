@@ -12,6 +12,7 @@ no scanner. This document states Stowscan's own security stance.
   `build.rs`, `.pth` files, for the project and for installed packages.
 - Repository files that tools obey: editor tasks, agent settings and instructions, MCP
   configuration, dev containers, GitHub workflows and package-manager settings.
+- A single package file (`.tgz`, `.whl`, `.crate`, `.zip`) given on the command line.
 - With `stowscan diff`, objects from the project's git history.
 
 All of this is treated as **hostile input**.
@@ -35,17 +36,28 @@ runs, or otherwise executes any scanned file.
 This is the single most important property. Parsing untrusted code that you
 then execute would make Stowscan itself the vulnerability.
 
-### 2. It never touches the network during a scan
+### 2. It does not touch the network during a scan, unless you ask
 
 No scan-time code path opens a socket, resolves a hostname, or makes an HTTP
 request. The popularity corpus ships as static, versioned text files inside the
 package, and so does the list of known-malicious names. `tests/test_offline_guarantee.py`
-scans every fixture with sockets disabled. It also checks that `update.py` is the only
-module that imports networking, and that a scan never loads it.
+scans every fixture with sockets disabled. It also checks that only `update.py` and `ai.py`
+import networking, and that an ordinary scan loads neither.
 
-`stowscan update` is the one exception, and runs only when you type it. It sends plain
+There are two exceptions, and both run only when you type them. `stowscan update` sends plain
 HTTPS requests to GitHub or Google Cloud Storage, with nothing about you or your
 project. A failed or damaged download leaves the previous data in place.
+
+`--ai` sends findings and nearby code to the provider you name:
+
+- The address must use HTTPS, unless it is on your own computer. Redirects are refused,
+  so the key cannot be sent elsewhere. Keys come from the environment and are removed
+  from error messages.
+- Common kinds of secrets are replaced before sending. `--ai-preview` shows the request.
+- The scanned code is marked as data with a random marker. A model can still be fooled,
+  so its answer cannot change a priority, the score or the exit code.
+- The answer is shortened, stripped of control characters and live links, and escaped in
+  HTML and Markdown.
 
 Registry metadata (publish dates, maintainer changes, download counts) would require
 the network and is **out of scope**.
@@ -101,8 +113,32 @@ Because both the candidate and the root are fully resolved, a scan root that is
 
 `stowscan diff` runs the `git` command, the only program Stowscan ever starts. It uses
 only `rev-parse`, `ls-tree` and `cat-file`, so no checkout, hook, filter or attribute from
-the repository takes part, and the file-system monitor setting is switched off. File
+the repository takes part, and the file-system monitor setting is switched off.
+
+Reading an object can still make git contact a server: in a partial clone it fetches what
+is missing, using the command named in the project's own `.git/config`. A hostile project
+could run any command that way. Stowscan therefore forbids git to fetch missing objects
+(`GIT_NO_LAZY_FETCH`) or to use any protocol (`GIT_ALLOW_PROTOCOL=none`). File
 names that would land outside the temporary folder are skipped.
+
+### Unpacking a package file
+
+Only regular files are written, and only below the temporary folder: links and devices
+are left out, and `..` in a path is dropped. A file that cannot be written is listed as
+not covered. The
+number of files and the unpacked size are limited. Files are written without execute
+permission and the folder is deleted afterwards.
+
+### Pipes, planted links and planted modules
+
+- Only regular files are read. A named pipe in place of a manifest would otherwise stop
+  the scan forever.
+- A report is written to a temporary file beside its target and then moved, so a planted
+  link is replaced and never followed. A default report folder that is a link is refused.
+- `python -m stowscan` does not look for modules in the current folder, where a file
+  called `json.py` would otherwise run.
+- A null byte or an impossible length in a file name counts as a missing file.
+- The HTML report forbids scripts and outside content with a content security policy.
 
 ### Talking to a coding agent
 

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 
 from stowscan.core.models import Finding, Report, RiskAssessment
 
@@ -75,6 +76,8 @@ def to_dict(report: Report) -> dict:
             {"ecosystem": c.ecosystem, "name": c.name, "kind": c.kind, "before": c.before, "after": c.after}
             for c in report.changes
         ]
+    if report.ai_review is not None:
+        data["ai_review"] = asdict(report.ai_review)
     return data
 
 

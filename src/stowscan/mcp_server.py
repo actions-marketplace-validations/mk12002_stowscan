@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 import stowscan
+from stowscan.archive import ArchiveError, is_archive, scan_archive
 from stowscan.check import check_package
 from stowscan.core.corpus import ECOSYSTEMS, load_corpus
 from stowscan.core.engine import scan
@@ -53,13 +54,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "scan_project",
         "description": (
-            "Scan a local project folder for supply-chain attacks: malicious or lookalike "
+            "Scan a local project folder, or a downloaded package file, for supply-chain attacks: malicious or lookalike "
             "dependencies, tampered lockfiles, install scripts, and files that run code when "
             "the project is opened. Reads files only; never runs them."
         ),
         "inputSchema": {
             "type": "object",
-            "properties": {"path": {"type": "string", "description": "Folder to scan"}},
+            "properties": {"path": {"type": "string", "description": "Folder, or .tgz/.whl/.tar.gz/.crate file"}},
             "required": ["path"],
         },
         "annotations": _READ_ONLY,
@@ -95,9 +96,15 @@ def _check_package(args: dict[str, Any]) -> dict[str, Any]:
 
 def _scan_project(args: dict[str, Any]) -> dict[str, Any]:
     path = args.get("path")
-    if not isinstance(path, str) or not Path(path).is_dir():
-        raise _InvalidParams("path must be an existing folder")
-    report = scan(path, load_corpus())
+    if isinstance(path, str) and is_archive(Path(path)):
+        try:
+            report = scan_archive(Path(path), load_corpus())
+        except ArchiveError as exc:
+            raise _InvalidParams(_short(str(exc))) from exc
+    elif isinstance(path, str) and Path(path).is_dir():
+        report = scan(path, load_corpus())
+    else:
+        raise _InvalidParams("path must be an existing folder or package archive")
     priorities = {a.package.sort_key(): str(a.priority) for a in report.assessments}
     return {
         "coverage": report.coverage,

@@ -76,7 +76,10 @@ nav:
       - Continuous integration: guide/ci.md
       - Checking changes and names: guide/diff-and-check.md
       - Coding agents: guide/agents.md
+      - AI review: guide/ai.md
+      - Hunting for new malware: guide/hunting.md
       - Configuration: guide/configuration.md
+  - Evidence: EVIDENCE.md
   - Rule reference: rules.md
   - Architecture:
       - Overview: architecture/overview.md

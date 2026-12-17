@@ -26,11 +26,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A scanned project's `.gitignore` is ignored unless you pass
   `--respect-gitignore`. An untrusted project could use it to hide files.
 
+### Security
+- `stowscan diff` could be made to run a command by the `.git/config` of a hostile
+  project. Git may no longer fetch missing objects or use any protocol.
+- A link planted at the report's path could overwrite another file.
+- `python -m stowscan` imported modules from the current folder.
+- A named pipe in place of a manifest stopped the scan forever.
+- A null byte or an overlong file name in a scanned file crashed the scan.
+- `stowscan update` refuses redirects to plain HTTP and limits the real download size.
+- HTML reports carry a content security policy, and Markdown reports escape backticks.
+- GitHub Actions are pinned to commits, and releases carry build attestations.
+
 ### Added
 - `stowscan` alone scans the current folder, and `stowscan PATH` scans another one.
 - `stowscan diff`: what a branch or pull request changes, with checks for changed
   contents under the same version, new install scripts and moved downloads.
 - `stowscan check`: judge package names before installing them.
+- `stowscan package.tgz`: look inside a package file before installing it.
+- `--ai PROVIDER:MODEL`: an optional explanation by a language model, from OpenAI,
+  Anthropic, Gemini, OpenRouter, Azure, Groq, Mistral, DeepSeek, a local Ollama or any
+  compatible server. `--ai-preview` shows what would be sent.
+- `tools/watch_registries.py`: scan the newest npm and PyPI packages. What it found led to
+  these changes: data hidden in DNS lookups is reported; `setup.py` inside a package is no
+  longer taken for an installer; workflow rules know about approval checks and about the
+  guard in `actions/checkout`; PyTorch's own index is trusted.
+- A benchmark on real malware, with [published results](docs/EVIDENCE.md).
 - `stowscan update`: download newer malicious-package data. The only command that
   uses the network.
 - `stowscan explain`: what a rule means and when it is wrong.
@@ -41,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **R1-ALIAS**, **R2-INDEX**, **R3-B8** (host reconnaissance), **R4-MISMATCH** (a
   lockfile entry that installs something else) and **R4-SOURCE** (unpinned git and
   URL sources).
+- **R3-B9** known drop points (webhook and callback services) and **R5-OUTSIDE**
+  (a published package that pulls code from git or a plain address).
+- Signs found in real attacks: remote shells, `rundll32` and similar tools, packed code
+  next to `eval`, `.pth` files that start programs, commands in `binding.gyp`.
+- The main file of npm packages and `__init__.py` of Python packages are checked for
+  signs that no ordinary library shows.
 - Install scripts of packages in `node_modules`, and startup files in virtual
   environments, are analyzed.
 - Lockfiles: Yarn Berry, pnpm 5 to 9, `bun.lock`, uv, PDM, Pipenv, `pylock.toml`.
@@ -62,6 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Code inside comments triggered behavior rules.
 - A malformed URL in a lockfile crashed the scan. It is now reported. If a parser
   still fails on a file, the scan goes on and lists that file as not covered.
+- A version range that merely includes a bad release is a note, not an alarm.
+- Evidence from minified files shows the match instead of the start of the line.
 - `--exclude ./folder` and `--exclude folder/` excluded nothing.
 - Some crafted files could make pattern matching very slow.
 - Scanning many declared dependencies was slow: 1,000 took about 3.5 seconds and

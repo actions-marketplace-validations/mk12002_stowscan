@@ -10,7 +10,7 @@ Measured with Python 3.11 on a Windows desktop, after loading the package lists 
 | npm fixture: manifest, lockfile and install script | about 8 ms |
 | Lockfile with 5,000 packages | about 0.6 s |
 | Manifest with 1,000 declared packages | about 0.13 s |
-| 1,594 installed npm packages, scripts included | about 2.7 s |
+| 1,594 installed npm packages, scripts and main files included | about 9 s, or up to a minute the first time while the disk is read |
 
 The bundled lists hold 28,029 popular names and 52,209 known-malicious names.
 

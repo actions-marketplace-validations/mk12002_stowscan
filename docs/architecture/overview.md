@@ -28,9 +28,11 @@ src/stowscan/
 │   ├── structure.py (R5)  malware.py (R6)    repo.py (R7, R8, R9)
 ├── emitters/             # Report -> text, JSON, HTML, SARIF, Markdown
 ├── data/                 # popular names and malware names
+├── archive.py            # unpack one package file safely and scan it
 ├── diff.py  check.py     # compare two states; judge one name
 ├── mcp_server.py         # the same two abilities for coding agents
-├── update.py             # the only module that uses the network
+├── ai.py                 # --ai: the optional review; uses the network
+├── update.py             # downloads malware data; uses the network
 └── cli.py
 ```
 

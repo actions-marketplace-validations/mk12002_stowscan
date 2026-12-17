@@ -8,6 +8,7 @@ import os
 import re
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 from stowscan.core.corpus import normalize_name
 from stowscan.core.models import InstallScript, PackageRef, ScanContext
@@ -20,7 +21,7 @@ from stowscan.ecosystems.base import (
     read_text_capped,
     rel,
 )
-from stowscan.ecosystems.hooks import expand_npm_run, follow
+from stowscan.ecosystems.hooks import expand_npm_run, follow, gyp_commands
 
 # Hooks that run when someone installs the project itself ...
 _PROJECT_HOOKS = (
@@ -127,6 +128,13 @@ class NpmEcosystem(Ecosystem):
                 ref = declared_ref(str(name), str(spec), manifest)
                 if ref is not None:
                     ctx.declared.append(ref)
+        # These replace the declared range, so the lockfile is right to differ.
+        folder = manifest.rpartition("/")[0]
+        for section in ("resolutions", "overrides"):
+            forced = data.get(section)
+            for name in forced if isinstance(forced, dict) else {}:
+                name = str(name).removeprefix("**/")
+                ctx.unlocked.add((folder, normalize_name(name.partition("@npm:")[0], "npm")))
         self._pending.append((path, data, text))
 
     # -- lockfiles ----------------------------------------------------------
@@ -146,7 +154,7 @@ class NpmEcosystem(Ecosystem):
             ctx.findings.append(malformed_finding(ctx, path, str(exc)))
             return
         ctx.locked.extend(entries)
-        if not entries and path.suffix != ".json" and "resol" in text:
+        if not entries and path.suffix != ".json" and "resol" in text and "@workspace:" not in text:
             ctx.gaps.append(f"{lock} has an unrecognized layout and was not analyzed")
 
     # -- install scripts ----------------------------------------------------
@@ -198,7 +206,12 @@ class NpmEcosystem(Ecosystem):
         if gyp.is_file() and not (scripts.get("preinstall") or scripts.get("install")):
             source = read_text_capped(gyp, ctx)
             if source:
-                add(source[:MAX_SCRIPT_BYTES], "shell", "implicit node-gyp rebuild", rel(gyp, ctx))
+                origin = "implicit node-gyp rebuild"
+                add(source[:MAX_SCRIPT_BYTES], "shell", origin, rel(gyp, ctx))
+                for command in gyp_commands(source):
+                    ctx.install_scripts.extend(
+                        follow(command, path.parent, ref, origin, rel(gyp, ctx), ctx, report_missing=False)
+                    )
 
     # -- node_modules -------------------------------------------------------
 
@@ -220,6 +233,23 @@ class NpmEcosystem(Ecosystem):
             ctx.gaps.append(
                 f"install scripts not read for {len(unseen)} locked package(s): "
                 f"{', '.join(unseen[:_MAX_NAMED])}{more}. Run `npm ci --ignore-scripts`, then scan again"
+            )
+
+    def _add_main(self, folder: Path, data: dict[str, Any], ref: PackageRef, ctx: ScanContext) -> None:
+        """The main file runs when the package is first used, if not at install."""
+        path = _main_file(folder, data)
+        source = read_text_capped(path, ctx) if path else None
+        if path and source:
+            ctx.install_scripts.append(
+                InstallScript(
+                    ecosystem="npm",
+                    package=ref,
+                    file_path=rel(path, ctx),
+                    source=source[:MAX_SCRIPT_BYTES],
+                    language="js",
+                    origin="runs on import",
+                    trigger="import",
+                )
             )
 
     def _scan_node_modules(self, modules: Path, ctx: ScanContext) -> None:
@@ -247,7 +277,24 @@ class NpmEcosystem(Ecosystem):
                 declared_in=rel(manifest, ctx),
             )
             ctx.installed.append(ref)
+            if outside := npm_locks.outside_registry(data):
+                ctx.outside.append((ref, outside, rel(manifest, ctx)))
             self._extract_hooks(manifest, data, text, ref, _DEPENDENCY_HOOKS, ctx, installed=True)
+            self._add_main(folder, data, ref, ctx)
+
+
+def _main_file(folder: Path, data: dict[str, Any]) -> Path | None:
+    """The file `require(name)` runs, resolved the way Node does it."""
+    main = data.get("main")
+    name = main if isinstance(main, str) and main.strip() else "index.js"
+    for candidate in (name, f"{name}.js", f"{name}/index.js", "index.js"):
+        path = folder / candidate
+        try:
+            if path.is_file() and path.resolve().is_relative_to(folder.resolve()):
+                return path
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def _iter_packages(modules: Path) -> Iterator[Path]:

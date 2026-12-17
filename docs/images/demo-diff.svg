@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 328" font-family="'Cascadia Code','SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13">
+  <title>Real output: A pull request that changes one URL deep inside a lockfile.</title>
+  <rect width="860" height="328" rx="10" fill="#1b1f27"/>
+  <circle cx="20" cy="17" r="6" fill="#ec6a5f"/>
+  <circle cx="40" cy="17" r="6" fill="#f4bf50"/>
+  <circle cx="60" cy="17" r="6" fill="#61c554"/>
+  <text x="18" y="52" fill="#61c554" font-weight="bold" textLength="259" xml:space="preserve">$ stowscan diff main --fail-on P1</text>
+  <text x="18" y="71" fill="#c9d1dc" textLength="298" xml:space="preserve">stowscan 0.2.0  . (main..working tree)</text>
+  <text x="18" y="109" fill="#c9d1dc" textLength="385" xml:space="preserve">No package version was added, removed or changed.</text>
+  <text x="18" y="147" fill="#ff7b72" font-weight="bold" textLength="165" xml:space="preserve"> P0 stop  lodash  npm</text>
+  <text x="18" y="166" fill="#c9d1dc" textLength="644" xml:space="preserve">    R4-MISMATCH  the lockfile entry for &#x27;lodash&#x27; installs &#x27;lodash-utils-x&#x27; instead</text>
+  <text x="18" y="185" fill="#8b96a7" textLength="816" xml:space="preserve">                 package-lock.json:11  lodash -&gt; https://registry.npmjs.org/lodash-utils-x/-/lodash-uti…</text>
+  <text x="18" y="204" fill="#c9d1dc" textLength="816" xml:space="preserve">    fix          Do not install. Find the commit that changed this line, then regenerate the lockfile f…</text>
+  <text x="18" y="242" fill="#c9d1dc" textLength="94" xml:space="preserve">score 60/100</text>
+  <text x="18" y="261" fill="#c9d1dc" textLength="518" xml:space="preserve">P0 1  P1 0  P2 0  P3 0  |  1 dependency, 0 auto-run scripts in npm</text>
+  <text x="18" y="280" fill="#c9d1dc" textLength="550" xml:space="preserve">run `stowscan explain RULE` for what a rule means and when it is wrong</text>
+  <text x="18" y="299" fill="#ff7b72" font-weight="bold" textLength="259" xml:space="preserve">FAIL: 1 package(s) at or above P1</text>
+</svg>

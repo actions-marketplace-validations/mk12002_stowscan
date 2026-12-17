@@ -7,7 +7,12 @@ packages, typosquats, dependency confusion, malicious install scripts, tampered
 lockfiles, and files that run code the moment you open the folder. It covers npm,
 PyPI, Go and Cargo.
 
-![Terminal output of a scan that stops a build](images/terminal.svg)
+The real Nx attack of August 2025, caught without the known-malware list:
+
+![Scan of @nx/workspace 21.5.0: P0, it reads .npmrc and edits shell startup files](images/malware-nx.svg)
+
+It was tested on 1,200 real malicious packages. [Evidence](EVIDENCE.md) shows the
+results, the limits and how to repeat them.
 
 A scan is offline and never runs the code it reads. Stowscan has no dependencies
 beyond Python 3.11.
@@ -25,6 +30,7 @@ without installing anything.
 
 ```sh
 stowscan                              # scan this folder
+stowscan some-package-1.0.0.tgz       # look inside a package before installing it
 stowscan diff origin/main             # only what this branch introduces
 stowscan check npm lodash expresz     # judge names before you install them
 stowscan explain R4-MISMATCH          # what a rule means, and when it is wrong
@@ -34,10 +40,12 @@ stowscan explain R4-MISMATCH          # what a rule means, and when it is wrong
 |---|---|
 | Check every pull request | [Continuous integration](guide/ci.md) |
 | Review a change or a package name | [Checking changes and names](guide/diff-and-check.md) |
+| Have a model explain the findings | [AI review](guide/ai.md) |
+| Look for new malware | [Hunting](guide/hunting.md) |
 | Connect a coding agent | [Coding agents](guide/agents.md) |
 | Add private packages, registries and exceptions | [Configuration](guide/configuration.md) |
 | Look up a finding | [Rule reference](rules.md) |
-| Decide whether to trust it | [Calibration](CALIBRATION.md) and [threat model](THREAT_MODEL.md) |
+| Decide whether to trust it | [Evidence](EVIDENCE.md), [calibration](CALIBRATION.md) and [threat model](THREAT_MODEL.md) |
 | Choose between tools | [Comparison](COMPARISON.md) |
 | Change the code | [Architecture](architecture/overview.md) and [contributing](CONTRIBUTING.md) |
 

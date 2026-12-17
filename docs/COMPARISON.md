@@ -60,11 +60,12 @@ Stowscan's R9 rules report a repository that turns them off.
 
 ## What it does not do
 
-- Look at registry metadata, or download packages to inspect them.
+- Look at registry metadata, or download packages. It can scan a package file that you
+  downloaded.
 - Run code in a sandbox.
 - Follow data through a program. Semgrep-based tools are more precise here.
-- Publish a measured detection rate on real malware. A public benchmark is the next
-  item on the roadmap.
+- Claim to beat the tools above. Its [measured results](EVIDENCE.md#real-malware) cover
+  Stowscan alone.
 
 ## Research behind it
 

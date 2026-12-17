@@ -182,7 +182,8 @@ def run(ctx: ScanContext, corpus: Corpus) -> list[Finding]:
         scope = name.split("/")[0] if name.startswith("@") else ""
         if not scope:
             continue
-        by_scope[scope].add(host.lower())
+        # Yarn's host is an alias of npm's: the same packages from the same place.
+        by_scope[scope].add(host.lower().replace("registry.yarnpkg.com", "registry.npmjs.org"))
         scope_examples[scope].append(lp)
     for scope in sorted(by_scope):
         hosts = by_scope[scope]

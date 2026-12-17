@@ -178,3 +178,80 @@ def test_magic_byte_decode_is_bounded():
     assert any(f.rule_id == "R3-B5" and "ELF" in f.message for f in findings)
     # ...without spending time decoding the whole megabyte.
     assert elapsed < 1.0, f"decode took {elapsed:.1f}s — not prefix-bounded"
+
+
+# -- the folder being scanned attacks the scanner ----------------------------
+
+
+def _link(link, target):
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symbolic links are not allowed here")
+
+
+def test_a_planted_link_cannot_redirect_reports(tmp_path, monkeypatch, capsys):
+    from stowscan.cli import main
+
+    mine = tmp_path / "bashrc"
+    mine.write_text("precious", encoding="utf-8")
+    project = tmp_path / "project"
+    (project / "stowscan-report").mkdir(parents=True)
+    _link(project / "stowscan-report" / "stowscan-report.md", mine)
+    _link(project / "baseline.json", mine)
+    monkeypatch.chdir(project)
+    assert main(["scan", "--format", "markdown"]) == 0
+    assert main(["scan", "--write-baseline", "baseline.json"]) == 0
+    assert mine.read_text(encoding="utf-8") == "precious"
+    assert "Stowscan" in (project / "stowscan-report" / "stowscan-report.md").read_text(encoding="utf-8")
+
+
+def test_a_linked_default_report_folder_is_refused(tmp_path, monkeypatch, capsys):
+    from stowscan.cli import main
+
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "project").mkdir()
+    _link(tmp_path / "project" / "stowscan-report", tmp_path / "elsewhere")
+    monkeypatch.chdir(tmp_path / "project")
+    assert main(["scan", "--format", "json"]) == 2
+    assert not list((tmp_path / "elsewhere").iterdir())
+
+
+def test_modules_in_the_scanned_folder_are_not_imported(tmp_path):
+    import subprocess
+    import sys
+
+    for name in ("json", "tomllib", "argparse", "tempfile"):
+        (tmp_path / f"{name}.py").write_text("open('executed', 'w')", encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-m", "stowscan", "."], cwd=tmp_path, capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    assert not (tmp_path / "executed").exists()
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+@pytest.mark.parametrize("name", ["package.json", ".npmrc", ".gitignore", "requirements.txt"])
+def test_a_named_pipe_does_not_hang_the_scan(tmp_path, name):
+    import subprocess
+    import sys
+
+    os.mkfifo(tmp_path / name)
+    command = [sys.executable, "-m", "stowscan", "scan", str(tmp_path), "--respect-gitignore"]
+    assert subprocess.run(command, capture_output=True, timeout=30, check=False).returncode == 0
+
+
+def test_markdown_code_cannot_be_broken_out_of():
+    from stowscan.emitters.markdown_emitter import _code
+
+    for value in ("a\\|<img src=x>", "`<img src=x>`", "a|b"):
+        shown = _code(value)
+        assert shown.startswith("<code>") and shown.endswith("</code>")
+        assert not set("`|\\<>") & set(shown[6:-7])
+
+
+def test_html_report_forbids_everything_active(tmp_path):
+    from stowscan.emitters import html_emitter
+
+    text = html_emitter.emit(scan(tmp_path, load_corpus()))
+    assert "default-src 'none'" in text and "<script" not in text

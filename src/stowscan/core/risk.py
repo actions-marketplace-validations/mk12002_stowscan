@@ -29,7 +29,10 @@ from stowscan.core.models import (
 # script escalate to CRITICAL. This is the R3-B7 mechanism: single signals
 # are often innocent (telemetry, legitimate build downloads); the pair is
 # where the detection value lives.
-_B7_MEMBERS = {"R3-B1", "R3-B2", "R3-B3"}
+# A drop point (B9) is network access too, and the more telling kind: there,
+# naming the machine (B8) is enough.
+_B7_MEMBERS = {"R3-B1", "R3-B2", "R3-B3", "R3-B9"}
+_NETWORK = {"R3-B1", "R3-B9"}
 
 # Cross-rule pair: a typosquatted name that ALSO exhibits install-time
 # behavior on the same package is near-certain malice.
@@ -55,11 +58,13 @@ def find_escalations(findings: list[Finding]) -> list[Escalation]:
     # R3-B7: two or more of B1/B2/B3 in the same script file.
     by_file: dict[str, set[str]] = defaultdict(set)
     for f in findings:
-        if f.rule_id in _B7_MEMBERS:
+        if f.rule_id in _B7_MEMBERS or f.rule_id == "R3-B8":
             by_file[f.evidence.file_path].add(f.rule_id)
     for file_path in sorted(by_file):
         rules = by_file[file_path]
-        if len(rules) >= 2:
+        if "R3-B9" not in rules:
+            rules = rules - {"R3-B8"}
+        if len(rules) >= 2 and not rules <= _NETWORK:
             escalations.append(
                 Escalation(
                     name="R3-B7",

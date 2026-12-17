@@ -1,14 +1,14 @@
 """`stowscan update`: download fresher malicious-package feeds.
 
-This is the only module in the package that uses the network. It is imported
+Besides the optional ai.py this is the only module that uses the network. It is imported
 only by the `update` command, sends nothing but plain GET requests, and no
 scan ever calls it (tests/test_offline_guarantee.py enforces both).
 """
 
 from __future__ import annotations
 
+import http.client
 import json
-import shutil
 import tempfile
 import urllib.request
 import zipfile
@@ -41,11 +41,16 @@ def _download(url: str, target: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "stowscan-update"})
     try:
         with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
-            if int(response.headers.get("Content-Length") or 0) > _MAX_DOWNLOAD:
-                raise UpdateError(f"{url} is larger than expected")
+            if not response.geturl().startswith("https://"):
+                raise UpdateError(f"{url} redirects to an insecure connection")
+            received = 0
             with target.open("wb") as out:
-                shutil.copyfileobj(response, out)
-    except OSError as exc:
+                while block := response.read(1 << 20):
+                    received += len(block)
+                    if received > _MAX_DOWNLOAD:
+                        raise UpdateError(f"{url} is larger than expected")
+                    out.write(block)
+    except (OSError, http.client.HTTPException) as exc:
         raise UpdateError(f"could not download {url}: {exc}") from exc
 
 
