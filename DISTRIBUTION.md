@@ -6,8 +6,8 @@ repository.
 
 | Part | What | Time |
 |---|---|---|
-| [A](#a-before-you-start) | Before you start | 10 min |
-| [B](#b-put-the-code-on-github) | Put the code on GitHub | 30 min |
+| [A](#a-before-you-start) | Accounts, and reports to npm | 1 hour |
+| [B](#b-put-the-code-on-github) | Rename the repository and tidy it | 15 min |
 | [C](#c-set-up-the-repository) | Set up the repository | 30 min |
 | [D](#d-publish-to-pypi) | Publish to PyPI and create the release | 30 min |
 | [E](#e-right-after-the-release) | Marketplace, DOI, badges, other channels | 30 min |
@@ -17,17 +17,77 @@ repository.
 
 The times are estimates for a person doing it for the first time.
 
-**The order that matters:** rename the repository → set up PyPI → merge → tag → check the
-install → only then promote. The README tells people to run `pip install stowscan`. Until
-that name is yours on PyPI, someone else could register it, so do parts B to D in one sitting.
+**The order that matters:** send the npm reports → rename the repository → set up PyPI → tag
+→ check the install → only then promote. The README tells people to run
+`pip install stowscan`. Until that name is yours on PyPI, someone else could register it, so
+do parts B to D in one sitting, soon. Promotion can wait for a good week (F4).
+
+**Where things stood on 17 December 2026:** all of 0.2.0 is on `main` and every check passes
+except the website upload, which needs C5. The repository still has its old name, and nothing
+is on PyPI.
+
+**This file is public.** Names of malicious packages that are still live belong only in
+`private/`, which git ignores.
 
 ---
 
 ## A. Before you start
 
-- ⬜ **GitHub:** turn on two-factor authentication. The Marketplace requires it.
-- ⬜ **PyPI:** create an account at <https://pypi.org/account/register/>, verify the email and
-  turn on two-factor authentication. Save the recovery codes.
+### A1. Accounts ⬜
+
+| Account | For | Do |
+|---|---|---|
+| **GitHub** | Everything | Settings → **Password and authentication** → turn on two-factor authentication. The Marketplace requires it |
+| **PyPI** | Publishing | <https://pypi.org/account/register/>, verify the email, turn on two-factor authentication, save the recovery codes |
+| **npm** | Reporting malware | <https://www.npmjs.com/signup>, free |
+| **Hashnode, LinkedIn, Hacker News, Reddit, Devpost** | Promotion | Create them now and take part a little before you post. Some places limit or distrust brand-new accounts |
+
+### A2. Report the malicious packages ⬜
+
+Stowscan found packages that are live on npm. The names and a ready text for each are in
+`private/REPORTS.md`. Do this today. It doesn't depend on the launch, and the clock for the
+discovery story (F3) starts when you send them.
+
+**To whom:** npm's security team, through a form on the npm website. GitHub owns npm, and they
+are the ones who can remove a package. Don't write to the authors of the packages.
+
+1. Sign in at <https://www.npmjs.com>.
+2. Open `https://www.npmjs.com/package/NAME`, with the name from the file. Start with the
+   packages in part 1, which are the worst. If the page is gone, npm has already acted: skip it.
+3. Click **Report malware** on that page.
+4. Paste the matching text from the file and submit. One report for each package.
+5. Save the confirmation email, or a screenshot of the form. It proves what you reported and
+   when. Write the date next to the entry in `private/REPORTS.md`.
+
+If the button does not work, use <https://www.npmjs.com/support>.
+
+- **Don't install or download the packages.** You only need the web page.
+- **Don't name them in public**, not in an issue, a post or a commit, until npm removes them.
+- Some are labelled as research or as a test. Describe what the code does and accuse nobody.
+- Part 3 of the file isn't malware and doesn't go to npm. It goes to the security team of the
+  company it names.
+
+What to do once npm has acted is in [F3](#f3-the-discovery-story-waits).
+
+### A3. Make it yours ⬜
+
+✅ Your name is in `pyproject.toml` (PyPI shows it), `NOTICE`, `CITATION.cff`, `.zenodo.json`,
+`action.yml`, the README and the website.
+
+- **Copyright** normally starts when you create something. You don't have to register it. The
+  dated commit history on GitHub is your public record, so don't rewrite it.
+- ⬜ **ORCID:** register free at <https://orcid.org/register>. It is a permanent number that tells
+  you apart from others with the same name. Then add it in two places, with your own number:
+  - `CITATION.cff`, below `given-names`: `orcid: "https://orcid.org/0000-0000-0000-0000"`
+  - `.zenodo.json`, inside `creators`:
+    `{ "name": "Kumar, Mohit", "orcid": "0000-0000-0000-0000" }`
+- ⬜ **Employer or university:** if you built this for a job or a course, check their rules on who
+  owns it before you publish.
+- **What the license allows:** anyone may use, change and sell the code, if they keep the
+  copyright and license notices. It does not let them use the name Stowscan as their brand.
+
+### A4. Last checks ⬜
+
 - ⬜ **Check that the name is free:** <https://pypi.org/project/stowscan/> must say "not found".
   It did on 17 December 2026.
 - ⬜ **Run the checks:**
@@ -70,30 +130,14 @@ Do this before the first release:
 
 Renaming your local folder is optional.
 
-### B2. Commit the last changes on a branch ⬜
+### B2. Push the code ✅
 
-Most of 0.2.0 is on `main` already, pushed on 17 December 2026. What remains is this guide,
-the README links that PyPI needs, the license details and the social preview.
+Done on 17 December 2026. For later changes, read `git status` before each commit. It must
+**not** list `private/`, `paper/` or `stowscan_breakdown/`. All three are in `.gitignore`.
 
-```sh
-git switch -c release/0.2.0
-git add -A
-git status
-```
+### B3. Look at the checks ⬜
 
-Read the list before you commit. It must **not** contain `private/`, `paper/` or
-`stowscan_breakdown/`. All three are in `.gitignore`.
-
-```sh
-git commit -m "Prepare the 0.2.0 release"
-git push -u origin release/0.2.0
-```
-
-### B3. Open a pull request ⬜
-
-GitHub shows a **Compare & pull request** button. Open it and wait for the checks. They
-all passed on `main` on 17 December. Only `docs` → `deploy` failed, because Pages is not
-switched on yet (C5).
+Open the **Actions** tab. After each push or pull request these should be green:
 
 | Check | Proves |
 |---|---|
@@ -103,13 +147,14 @@ switched on yet (C5).
 | `docs` | The website builds |
 | `codeql` | GitHub's own code scan |
 
-**Do not merge yet.** Finish part C and D1 first, so that merging and publishing happen
-together.
+The `deploy` job of the `docs` workflow fails until you do C5.
 
 ### B4. Close the old Dependabot pull requests ⬜
 
-Ten are open for versions this release already updates. After the merge, Dependabot closes
-most of them by itself. Close the rest by hand. An empty list looks maintained.
+Ten are open. They aren't needed: the workflows on `main` already use newer versions, and the
+Python tools have only a minimum version, so the newest is installed anyway.
+
+**Pull requests** → open each one → **Close pull request**. An empty list looks maintained.
 
 ---
 
@@ -148,20 +193,28 @@ because the two conflict.
 ### C4. Discussions and labels ⬜
 
 - **Settings** → **General** → **Features** → tick **Discussions**. The issue form links there.
-- Add the labels `good first issue`, `help wanted`, `false positive` and `missed malware`.
-- Pin one discussion: "Scanned something interesting? Tell us here."
+- **Issues** → **Labels** → **New label**: add `calibration`, `dependencies` and `ci`, which the
+  issue forms and Dependabot use, and `false positive` and `missed malware`. Add
+  `good first issue` and `help wanted` if they are missing.
+- **Discussions** → **New discussion** → General → title "Scanned something interesting? Tell us
+  here." → publish → **Pin discussion** in the right column.
 
 ### C5. Website ⬜
 
-**Settings** → **Pages** → **Source** → **GitHub Actions**. The `docs` workflow publishes the
-site on the next merge to `main`.
+1. **Settings** → **Pages** → **Source** → **GitHub Actions**.
+2. **Actions** → `docs` → **Run workflow** → branch `main` → **Run workflow**.
+3. After a minute or two, open <https://mk12002.github.io/stowscan/>.
+
+Do this after the rename (B1), because the address contains the repository name.
 
 ### C6. Protect `main` and the version tags ⬜
 
 **Settings** → **Rules** → **Rulesets** → **New ruleset**.
 
 1. **Branch ruleset** for the default branch: require a pull request (0 approvals, since
-   you are alone), require the checks from B3, block force pushes, restrict deletions.
+   you are alone), require the checks from B3, block force pushes, restrict deletions. To add a
+   check, type its name in the search field and pick it from the list. From then on you
+   can't push to `main` directly; D5 shows the new way.
 2. **Tag ruleset** for `v*`: restrict creations, updates and deletions, with **Repository
    admin** in the bypass list. A version tag publishes to PyPI, so only you should be able
    to create one.
@@ -186,7 +239,7 @@ People who like a project look for a way in. Ready to paste, label `good first i
 5. **Support `composer.lock`.** "PHP files are listed as not covered. `CONTRIBUTING.md`
    describes how to add an ecosystem. A parser without rules is a good first step."
 
-Check each against the current code first, and drop any that is already done.
+Checked against the code on 17 December 2026: none of them is done yet.
 
 ---
 
@@ -247,18 +300,40 @@ when you finish.
 
 ### D5. Set the date ⬜
 
-Write the real release date in `CHANGELOG.md` (`## [0.2.0] - …`) and in `CITATION.cff`
-(`date-released`). Commit to the branch.
+Both files say 16 December 2026. If you release on another day, change it in `CHANGELOG.md`
+(`## [0.2.0] - …`) and in `CITATION.cff` (`date-released`). `main` is protected now, so use a
+branch:
 
-### D6. Switch on Zenodo first, if you want a DOI ⬜
+```sh
+git switch -c release/0.2.0
+git add CHANGELOG.md CITATION.cff
+git commit -m "Set the 0.2.0 release date"
+git push -u origin release/0.2.0
+```
 
-A DOI lets people cite the tool. Sign in at <https://zenodo.org> with GitHub → **GitHub** →
-turn on `mk12002/stowscan`. Zenodo only sees releases made **after** this. ✅ `.zenodo.json`
-holds the details.
+On GitHub, click **Compare & pull request** → **Create pull request** and wait for the checks.
+This also proves that your rules from C6 work.
+
+### D6. Switch on Zenodo, to get a DOI ⬜
+
+A DOI is a permanent link that papers and CVs can cite. Zenodo is run by CERN and free. It
+stores a copy of each release and gives it a DOI. That is a dated public record of your work,
+but not a proof of ownership or a review of its quality.
+
+**Do this before D7.** Zenodo only sees releases made after you switch it on. It also needs the
+new repository name (B1).
+
+1. Go to <https://zenodo.org> → **Log in** → **Log in with GitHub** → allow access.
+2. Your name at the top right → **GitHub** → **Sync now**.
+3. Find `mk12002/stowscan` and turn its switch on.
+4. Nothing more until the release. ✅ `.zenodo.json` holds the title, your name, the license and
+   the keywords. Zenodo uses that file and ignores `CITATION.cff`, so change both together.
+
+After D7 has created the GitHub release, continue with E3.
 
 ### D7. Merge, tag, publish ⬜
 
-Merge the pull request, then:
+Click **Merge pull request** on the one from D5, then:
 
 ```sh
 git switch main
@@ -295,8 +370,8 @@ Do not promote anything before all of these pass.
 
 ### E1. Release text ⬜
 
-**Releases** → v0.2.0 → **Edit**. Replace the generated text with
-`private/RELEASE_v0.2.0.md`.
+**Releases** → v0.2.0 → the pencil (**Edit**). Replace the generated text with the contents of
+`private/RELEASE_v0.2.0.md` → **Update release**.
 
 ### E2. GitHub Marketplace ⬜
 
@@ -313,18 +388,35 @@ Add to the README once they work:
 [![PyPI](https://img.shields.io/pypi/v/stowscan)](https://pypi.org/project/stowscan/)
 ```
 
-- **DOI:** copy the badge from Zenodo and add `doi:` to `CITATION.cff`.
+- **DOI** (if you did D6):
+  1. Zenodo → your name → **GitHub** → `mk12002/stowscan`. The release appears within a few
+     minutes. If it shows an error, open it to read why.
+  2. Open the record and check the title, your name and the license.
+  3. There are two DOIs. One is for version 0.2.0 only. The other, under **Cite all versions**,
+     covers every release. Use the second one everywhere, so you never have to change it.
+  4. Add it to the README, with your number in place of `1234567`:
+     ```markdown
+     [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.1234567.svg)](https://doi.org/10.5281/zenodo.1234567)
+     ```
+  5. Add `doi: 10.5281/zenodo.1234567` to `CITATION.cff`, below `version`. GitHub's **Cite this
+     repository** button then shows it.
+  6. Add the DOI to your ORCID record (**Works** → **Add** → **Add DOI**), your CV and LinkedIn.
+
+  Each later release gets its own DOI by itself. You do nothing. The README on PyPI shows the
+  badge from the next release on.
 - **OpenSSF Best Practices:** answer the questions at <https://www.bestpractices.dev>. For a
   security tool this badge is worth the hour.
 
 ### E4. Other ways to install ⬜
 
-| Where | When |
-|---|---|
-| **conda-forge** | Any time after PyPI. Open a pull request to `conda-forge/staged-recipes` |
-| **Docker image on GHCR** | When someone asks. `Dockerfile` ✅ exists, publishing it does not |
-| **Homebrew** | Later. The main collection wants projects people already use |
-| **MCP registries** | Soon. `stowscan mcp` fits lists of servers for coding agents |
+None of these has to be ready for launch day.
+
+| Where | When | How |
+|---|---|---|
+| **MCP registry** | Soon. `stowscan mcp` fits lists of servers for coding agents | Follow the publishing guide at <https://registry.modelcontextprotocol.io>. It has to find a line with the server's name in the README on PyPI, so this goes with 0.2.1 |
+| **conda-forge** | Any time after PyPI | Run `grayskull pypi stowscan` to write a recipe, fork `conda-forge/staged-recipes`, add it under `recipes/stowscan/` and open a pull request. A volunteer reviews it |
+| **Docker image on GHCR** | When someone asks | `Dockerfile` ✅ exists. Publishing it needs a new workflow |
+| **Homebrew** | Later | The main collection wants projects people already use |
 
 ---
 
@@ -372,38 +464,86 @@ The covers for the three articles are in `docs/images/blog/` ✅ (1600 × 840).
 
 ### F3. The discovery story waits
 
-`private/REPORTS.md` has reports for packages that are live on npm.
+You sent the reports in A2. Now:
 
-1. ⬜ Send them now. They do not depend on the launch.
-2. ⬜ Keep the confirmation emails.
-3. ⬜ Wait until npm removes the packages. Check the pages once a week, and follow up after
-   two weeks of silence.
-4. ⬜ Add them to the public database through `github.com/ossf/malicious-packages`. This gives
-   you a public record with your name.
-5. Only then publish `LAUNCH_POST.md` and LinkedIn post 6.
+1. ⬜ **Once a week, open each package page.** "Not found" or a "security holding package"
+   means npm has removed it. Write the date in `private/REPORTS.md`.
+2. ⬜ **After two weeks of silence, follow up.** Answer the confirmation email, or write through
+   <https://www.npmjs.com/support> with the date of your first report.
+3. ⬜ **Look each removed package up** at <https://osv.dev>. If it is there, someone recorded it
+   already: note the number and don't claim the find.
+4. ⬜ **If it isn't there, add it.** Fork <https://github.com/ossf/malicious-packages>, follow its
+   contributing guide to add one report file for each package, and open a pull request. This
+   leaves a public record under your GitHub name.
+5. ⬜ **Update the story.** Correct anything in `private/LAUNCH_POST.md` that has changed, and
+   name only packages that are gone. Say who was first where it wasn't you.
+6. ⬜ **Publish** it on Hashnode, then LinkedIn post 6. Add the names to `docs/EVIDENCE.md`,
+   which says they will appear once they are gone.
 
 Publishing sooner helps attackers find the code and makes you look careless. Launch without
 it. It makes a strong second wave.
 
 ### F4. Calendar
 
-Day 0 is when every check in D8 passes. Choose a Tuesday, Wednesday or Thursday.
+Day 0 is when every check in D8 passes **and** people are at work. Choose a Tuesday, Wednesday
+or Thursday. Few people read launches over the holidays, so publish to PyPI now and promote in
+January. The dates below assume Tuesday, 12 January 2027; move them all together.
 
-| Day | Do |
-|---|---|
-| −1 | Read every draft aloud. Open the starter issues. Ask two friends to install it and tell you where they got stuck |
-| 0 | Hashnode 1, then LinkedIn 1 an hour later |
-| 1 | Show HN. Stay at the keyboard for three to four hours |
-| 2 | Fix what people tripped over. Release 0.2.1 if needed |
-| 3 | r/Python, in the format its rules ask for |
-| 5 | LinkedIn 2 |
-| 7 | Hashnode 2. Devpost page |
-| 9 | LinkedIn 3. Pull requests to two "awesome" lists |
-| 12 | Hashnode 3, then LinkedIn 4 |
-| 14 | LinkedIn 5. Write to two newsletters |
-| Later | The discovery story, when npm has acted |
+| Day | Date | Do |
+|---|---|---|
+| Before | By 8 January | Ask two friends to install it and tell you where they got stuck. Fix that first |
+| −1 | Mon 11 | Read every draft aloud. Open the starter issues (C8). Repeat D8 |
+| 0 | Tue 12 | Hashnode 1, then LinkedIn 1 an hour later |
+| 1 | Wed 13 | Show HN. Stay at the keyboard for three to four hours |
+| 2 | Thu 14 | Fix what people tripped over. Release 0.2.1 if needed |
+| 3 | Fri 15 | r/Python, in the format its rules ask for |
+| 6 | Mon 18 | LinkedIn 2 |
+| 7 | Tue 19 | Hashnode 2. Devpost page |
+| 9 | Thu 21 | LinkedIn 3. Pull requests to two "awesome" lists |
+| 13 | Mon 25 | Hashnode 3, then LinkedIn 4 |
+| 14 | Tue 26 | LinkedIn 5. Write to two newsletters |
+| Later | | The discovery story, when npm has acted (F3) |
 
 One channel at a time. If the first reveals a problem, you can fix it before the next.
+
+### How to post in each place
+
+**Hashnode** ⬜ (three articles)
+
+1. Create a blog at <https://hashnode.com>, then **Write**.
+2. The comment at the top of each draft lists the title, subtitle, address, tags and cover.
+   Copy them into the matching fields.
+3. Paste the text from the first paragraph on. The title has its own field.
+4. Where the draft says UPLOAD, drag in the PNG file from `private/launch/images/`.
+5. Open the preview, click every link, then **Publish**.
+
+**LinkedIn** ⬜ (five posts, the sixth later)
+
+1. **Start a post** → paste one post from `linkedin.md`.
+2. Add the picture named above it. Write a short description as its alt text.
+3. Put the link to the article or the repository in the post or in the first comment.
+4. Answer comments the same day. Add the project to your profile under **Featured**.
+
+**Hacker News** ⬜
+
+1. <https://news.ycombinator.com/submit>. Title: `Show HN: ` and a plain description. URL: the
+   repository. Leave the text empty.
+2. At once, add a first comment in your own words. `community.md` lists what it should cover.
+3. Answer every question, the unfriendly ones too. The same file has the facts for the hard ones.
+
+**r/Python** ⬜
+
+1. Read the sidebar of <https://www.reddit.com/r/Python/> and pick the flair it asks for.
+2. Adapt the draft in `community.md`, post it, and stay for the comments.
+
+**Devpost** ⬜
+
+1. Optional, but good for a portfolio: record the two-minute video from the script at the end of
+   `devpost.md` and put it on YouTube. Show only the demo files, never real malware.
+2. <https://devpost.com> → **Add a new project**. Copy each field from `devpost.md`.
+3. Upload the thumbnail and gallery pictures from `private/launch/images/` → publish.
+
+**X, Bluesky or Mastodon** ⬜ (optional): the short post in `community.md`, with its picture.
 
 ### F5. Rules of each place
 
@@ -431,11 +571,12 @@ that would hurt.
 
 ### F6. Slow channels that last
 
-- ⬜ **Awesome lists.** Look for `awesome-security`, `awesome-devsecops`,
-  `awesome-software-supply-chain-security`, `awesome-mcp-servers`. One line, in their format.
+- ⬜ **Awesome lists.** On GitHub, look for `awesome-security`, `awesome-devsecops`,
+  `awesome-software-supply-chain-security`, `awesome-mcp-servers`. Fork
+  the list, add one line in its format and open a pull request.
   Read each list's rules; some want a minimum age or number of stars.
-- ⬜ **Newsletters.** tl;dr sec, Python Weekly, PyCoder's Weekly, Console.dev. Three
-  sentences: what it is, why it is different, the link.
+- ⬜ **Newsletters.** Use the "submit" link or contact address on each site: tl;dr sec, Python Weekly, PyCoder's Weekly, Console.dev. Three
+  sentences are enough; `community.md` has them.
 - ⬜ **OpenSSF Slack**, in the supply-chain channels. Take part before you share.
 - ⬜ **Talks.** A local Python or security meetup. The "folder that runs code" demo takes
   five minutes and needs no slides.
@@ -458,6 +599,12 @@ that would hurt.
 **Every two weeks:** one small release. Refresh the data, fix reported false alarms, name the
 people who helped in the changelog. `docs/RELEASING.md` has the steps.
 
+**When someone reports a false alarm or missed malware:** thank them, add a test that shows the
+problem, fix it, release, and tell them in the issue. For missed malware ask for the package name
+and version, not the file.
+
+**When Dependabot opens a pull request:** merge it if the checks are green.
+
 **Watch:**
 
 | Number | Where | Tells you |
@@ -475,6 +622,22 @@ your own computer, because the samples are live malware.
 
 ---
 
+### A paper on arXiv: later
+
+Not for the launch. A preprint brings few users, and a weak one is hard to take back.
+
+1. Run the malware benchmark again with the final rules, and run GuardDog on the same files. Use
+   a rented or GitHub-hosted machine.
+2. Write the paper around those results, including what Stowscan misses.
+3. Check every reference at its source. arXiv bans authors for a year over clear signs of
+   unchecked AI text, such as references that don't exist.
+4. Find an endorser. Since January 2026 a university email alone is not enough for a first paper.
+   An established arXiv author in the same area, such as a professor, has to endorse you. The
+   category is `cs.CR`. The rules are at <https://info.arxiv.org/help/endorsement.html>.
+5. Submit. The paper gets its own DOI from arXiv. Link it to the Zenodo one.
+
+---
+
 ## H. When something goes wrong
 
 | Problem | Do |
@@ -487,6 +650,7 @@ your own computer, because the samples are live malware.
 | PyPI worked but the GitHub release did not | Re-run only the failed job |
 | A bad version is out | PyPI → the project → **Yank**. People who pinned it can still install it; nobody else gets it. Then release a fix |
 | The website shows 404 | C5 was not set when you merged. Set it, then run the `docs` workflow by hand |
+| Zenodo shows no release | It was switched on after the release. Leave it on; the next release, such as 0.2.1, gets the DOI |
 | Someone reports a security hole in Stowscan | Thank them, fix it privately in a draft advisory, release, then publish the advisory |
 | Someone says it is snake oil | Link `docs/EVIDENCE.md`, including what it misses, and ask for the sample that got through |
 
@@ -495,16 +659,48 @@ your own computer, because the samples are live malware.
 ## Checklist
 
 ```text
-[ ] Two-factor login on GitHub and PyPI
-[ ] Reports sent to npm (private/REPORTS.md)
-[ ] Repository renamed, remote updated
-[ ] Branch pushed, pull request green
-[ ] About, topics, social preview, security settings, Discussions, Pages
-[ ] Rules for main and v* tags
-[ ] Pending publisher on PyPI, environment "pypi" with approval
-[ ] Zenodo on (optional)
-[ ] Release date set, merged, tagged, approved
-[ ] Clean install works, PyPI page looks right, website is up
-[ ] Release text and Marketplace
-[ ] Hashnode 1, LinkedIn 1, Show HN
+NOW
+[ ] A1  Accounts and two-factor login
+[ ] A2  Reports sent to npm, confirmations saved
+[ ] A3  ORCID created and added
+[ ] A4  Name still free, checks pass
+
+PUBLISH (one sitting)
+[ ] B1  Repository renamed, remote updated
+[x] B2  Code pushed
+[ ] B4  Old Dependabot pull requests closed
+[ ] C1  About box and topics
+[ ] C2  Social preview
+[ ] C3  Security settings
+[ ] C4  Discussions and labels
+[ ] C5  Website is up
+[ ] C6  Rules for main and v* tags
+[ ] D1  Pending publisher on PyPI
+[ ] D2  Environment "pypi" with approval
+[ ] D5  Release date set, pull request green
+[ ] D6  Zenodo on, before the tag
+[ ] D7  Merged, tagged, approved
+[ ] D8  Clean install works, PyPI page looks right
+[ ] E1  Release text
+[ ] E2  Marketplace
+[ ] E3  Badges, and the all-versions DOI in README and CITATION.cff
+
+PROMOTE (from 12 January)
+[ ]     Two friends installed it without help
+[ ] C8  Starter issues open
+[ ]     Hashnode 1, LinkedIn 1
+[ ]     Show HN
+[ ]     r/Python
+[ ]     LinkedIn 2
+[ ]     Hashnode 2, Devpost
+[ ]     LinkedIn 3, two awesome lists
+[ ]     Hashnode 3, LinkedIn 4
+[ ]     LinkedIn 5, two newsletters
+
+LATER
+[ ] F3  npm removed the packages (check weekly)
+[ ] F3  Records added to ossf/malicious-packages
+[ ] F3  Discovery story, LinkedIn 6
+[ ] E4  MCP registry, conda-forge
+[ ] G   A small release every two weeks
 ```

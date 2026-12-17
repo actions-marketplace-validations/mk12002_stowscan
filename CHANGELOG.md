@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Evidence from minified files shows the match instead of the start of the line.
 - `--exclude ./folder` and `--exclude folder/` excluded nothing.
 - Links in the README were broken on the PyPI page.
+- The package metadata now names its author.
 - Some crafted files could make pattern matching very slow.
 - Scanning many declared dependencies was slow: 1,000 took about 3.5 seconds and
   now take about 0.13.

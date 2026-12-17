@@ -1,4 +1,5 @@
 name: Stowscan supply-chain scan
+author: Mohit Kumar
 description: Find typosquats, known malware, malicious install scripts, tampered lockfiles and files that run by themselves. Offline, no execution.
 branding:
   icon: package

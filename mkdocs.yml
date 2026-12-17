@@ -2,11 +2,11 @@ site_name: Stowscan
 site_description: >-
   Offline supply-chain scanner for npm, PyPI, Go and Cargo: known malware,
   typosquats, malicious install scripts, tampered lockfiles and auto-run files.
-site_author: Stowscan contributors
+site_author: Mohit Kumar
 repo_url: https://github.com/mk12002/stowscan
 repo_name: mk12002/stowscan
 edit_uri: edit/main/docs/
-copyright: Apache-2.0
+copyright: Copyright 2026 Mohit Kumar and contributors, Apache-2.0
 
 docs_dir: docs
 

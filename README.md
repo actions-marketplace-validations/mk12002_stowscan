@@ -269,8 +269,12 @@ and [a test](https://github.com/mk12002/stowscan/blob/main/tests/test_inertness_
 2. Reading the install scripts of Python packages from an existing environment.
 3. RubyGems, Maven and NuGet.
 
+## Author
+
+Created and maintained by [Mohit Kumar](https://github.com/mk12002).
+
 ## License
 
-Apache-2.0, see [LICENSE](https://github.com/mk12002/stowscan/blob/main/LICENSE). The bundled package lists come from other
+Copyright 2026 Mohit Kumar and contributors. Apache-2.0, see [LICENSE](https://github.com/mk12002/stowscan/blob/main/LICENSE). The bundled package lists come from other
 projects and one is under CC BY-SA 4.0; see [NOTICE](https://github.com/mk12002/stowscan/blob/main/NOTICE). To cite Stowscan, use
 [CITATION.cff](https://github.com/mk12002/stowscan/blob/main/CITATION.cff).
