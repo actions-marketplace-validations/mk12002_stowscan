@@ -43,9 +43,10 @@ release. Anyone can check a downloaded file with
 
 ## After the first PyPI release
 
-Make `pip install stowscan` the main install line in `README.md` and
-`docs/index.md`, and use it in `demo/requirements.txt`. The GitHub Action can be listed
-in the Marketplace from the release page.
+The README already says `pip install stowscan`, because PyPI shows the README that was
+in the release. Publish soon after merging it. Then use `stowscan==0.2.0` in
+`demo/requirements.txt`. The GitHub Action can be listed in the Marketplace from the
+release page.
 
 Before 1.0, options and the Python API may change. `CHANGELOG.md` lists every breaking
 change.

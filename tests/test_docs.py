@@ -66,6 +66,15 @@ def test_versions_agree():
     assert f"mk12002/stowscan@v{version}" in _read("README.md")
 
 
+def test_readme_links_work_on_pypi():
+    """PyPI shows the README too, and a relative link is broken there."""
+    links = re.findall(r"\]\(([^)\s]+)\)", _read("README.md"))
+    assert links and all(link.startswith(("https://", "#")) for link in links)
+    for link in links:
+        ours = re.match(r"https://(?:github\.com/mk12002/stowscan/(?:blob|tree)|raw\.githubusercontent\.com/mk12002/stowscan)/main/([^#]+)", link)
+        assert not ours or (ROOT / ours.group(1)).exists(), link
+
+
 def test_the_old_project_name_is_gone():
     """Only the changelog may mention it, to explain the rename."""
     old = "stow" + "away"

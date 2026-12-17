@@ -80,7 +80,7 @@ repos:
 ## Any other CI
 
 ```sh
-pip install git+https://github.com/mk12002/stowscan@v0.2.0
+pip install stowscan==0.2.0
 git fetch origin main
 stowscan diff origin/main --fail-on P1 --format text,sarif,markdown --out reports
 ```

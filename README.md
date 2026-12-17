@@ -11,10 +11,10 @@ lockfiles, and files that run code the moment you open the folder. It covers
 known-malware list switched off.** Of those that run code at install, it stopped 95% of
 hijacked npm packages, 85% of malicious npm packages and 84% of malicious PyPI packages.
 Among 737 popular clean packages it raised 7 such alarms.
-[See the evidence and its limits](docs/EVIDENCE.md).
+[See the evidence and its limits](https://github.com/mk12002/stowscan/blob/main/docs/EVIDENCE.md).
 
 **Then pointed at 6,687 newly published packages.** It gave one the top alarm, P0. That
-one was real malware, [nine hours old](docs/EVIDENCE.md#newly-published-packages).
+one was real malware, [nine hours old](https://github.com/mk12002/stowscan/blob/main/docs/EVIDENCE.md#newly-published-packages).
 
 <p>
   <a href="https://github.com/mk12002/stowscan/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mk12002/stowscan/actions/workflows/ci.yml/badge.svg"></a>
@@ -28,7 +28,7 @@ one was real malware, [nine hours old](docs/EVIDENCE.md#newly-published-packages
 ![Four real runs: the Nx attack of August 2025, a swapped lockfile URL, a folder that runs code when opened, and misspelled package names](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/demo.svg)
 
 - **Offline.** It works in air-gapped CI and sends nothing about your project anywhere,
-  unless you ask for an [AI review](docs/guide/ai.md).
+  unless you ask for an [AI review](https://github.com/mk12002/stowscan/blob/main/docs/guide/ai.md).
 - **Static.** Scanned code is read, never run.
 - **No dependencies.** Python's standard library only.
 - **Honest.** It lists what it could not read instead of reporting a clean score.
@@ -38,11 +38,11 @@ one was real malware, [nine hours old](docs/EVIDENCE.md#newly-published-packages
 Python 3.11 or newer.
 
 ```sh
-pip install git+https://github.com/mk12002/stowscan
+pip install stowscan
 ```
 
-Once 0.2.0 is on PyPI, `pip install stowscan` will work, and so will `uvx stowscan`
-without installing anything.
+Or run it without installing anything: `uvx stowscan`. The newest code, before a release:
+`pip install git+https://github.com/mk12002/stowscan`.
 
 ## Use it
 
@@ -88,7 +88,7 @@ jobs:
 ```
 
 It reports the packages that changed and only the findings the pull request adds.
-The [CI guide](docs/guide/ci.md) covers code scanning, pre-commit, Docker and
+The [CI guide](https://github.com/mk12002/stowscan/blob/main/docs/guide/ci.md) covers code scanning, pre-commit, Docker and
 other CI systems.
 
 ### With a coding agent
@@ -102,7 +102,7 @@ agent check a name before installing it:
 claude mcp add stowscan -- stowscan mcp
 ```
 
-Setup for other clients is in [Coding agents](docs/guide/agents.md).
+Setup for other clients is in [Coding agents](https://github.com/mk12002/stowscan/blob/main/docs/guide/agents.md).
 
 ### With an AI review, if you want one
 
@@ -117,7 +117,7 @@ stowscan package.tgz --ai openai --ai-preview   # show what would be sent, and s
 
 The model explains what the code does. It can never change a priority or pass a gate,
 because malware can contain text written to fool it. Details are in
-[AI review](docs/guide/ai.md).
+[AI review](https://github.com/mk12002/stowscan/blob/main/docs/guide/ai.md).
 
 ## What it finds
 
@@ -135,7 +135,7 @@ because malware can contain text written to fool it. Details are in
 | **D** Change checks | With `diff`: same version but new contents, a new install script, a moved download |
 
 Full descriptions and known false positives are in the
-[rule reference](docs/rules.md).
+[rule reference](https://github.com/mk12002/stowscan/blob/main/docs/rules.md).
 
 **It reads** `package.json`, package-lock, Yarn (classic and Berry), pnpm, and
 `bun.lock`; `requirements*.txt`, `pyproject.toml`, `setup.py`, Poetry, uv, PDM,
@@ -176,7 +176,7 @@ The same options work for `scan` and `diff`.
 | `--fail-on P0..P3` | Exit 1 at or above this priority |
 | `--require-complete` | Exit 1 if anything could not be read |
 | `--baseline FILE` | Hide findings you have reviewed and accepted |
-| `--config FILE` | Read settings from a [`stowscan.toml`](examples/stowscan.toml) |
+| `--config FILE` | Read settings from a [`stowscan.toml`](https://github.com/mk12002/stowscan/blob/main/examples/stowscan.toml) |
 | `--internal-prefix PREFIX` | Your private package names; repeatable |
 | `--trusted-registry HOST` | Your private registry or mirror; repeatable |
 | `--exclude GLOB` | Skip files or folders; repeatable |
@@ -189,11 +189,11 @@ The same options work for `scan` and `diff`.
 
 `scan` also takes `--write-baseline FILE`, `--no-installed` and
 `--respect-gitignore`. `diff` takes `--head REF`. Details are in
-[Configuration](docs/guide/configuration.md).
+[Configuration](https://github.com/mk12002/stowscan/blob/main/docs/guide/configuration.md).
 
 ## How well does it work?
 
-Measured on this version. [Evidence](docs/EVIDENCE.md) has the method, the limits and
+Measured on this version. [Evidence](https://github.com/mk12002/stowscan/blob/main/docs/EVIDENCE.md) has the method, the limits and
 the commands to repeat it.
 
 | Held-out packages that run code at install | Packages | Rated P0 or P1 | Any finding |
@@ -232,7 +232,7 @@ No other scanner was run on the same files, so this is not a ranking.
 - RubyGems, Maven, Gradle, NuGet, Composer and others are detected and listed as
   not covered.
 
-See [how it compares](docs/COMPARISON.md) with GuardDog, OSV-Scanner, zizmor and
+See [how it compares](https://github.com/mk12002/stowscan/blob/main/docs/COMPARISON.md) with GuardDog, OSV-Scanner, zizmor and
 others, including when to prefer them.
 
 ## Use it from Python
@@ -247,21 +247,21 @@ for f in report.findings:
     print(f.rule_id, f.package.name, f.severity, f.confidence, f.evidence.file_path)
 ```
 
-More in [`examples/`](examples/).
+More in [`examples/`](https://github.com/mk12002/stowscan/tree/main/examples).
 
 ## Documentation
 
-- Guides: [CI](docs/guide/ci.md), [configuration](docs/guide/configuration.md),
-  [diff and check](docs/guide/diff-and-check.md), [coding agents](docs/guide/agents.md),
-  [AI review](docs/guide/ai.md), [hunting for new malware](docs/guide/hunting.md)
-- [Evidence](docs/EVIDENCE.md), [rule reference](docs/rules.md), [calibration](docs/CALIBRATION.md),
-  [comparison](docs/COMPARISON.md), [vision](docs/VISION.md)
-- [Architecture](docs/architecture/overview.md), [threat model](docs/THREAT_MODEL.md),
-  [security policy](SECURITY.md)
-- [Contributing](docs/CONTRIBUTING.md), [changelog](CHANGELOG.md)
+- Guides: [CI](https://github.com/mk12002/stowscan/blob/main/docs/guide/ci.md), [configuration](https://github.com/mk12002/stowscan/blob/main/docs/guide/configuration.md),
+  [diff and check](https://github.com/mk12002/stowscan/blob/main/docs/guide/diff-and-check.md), [coding agents](https://github.com/mk12002/stowscan/blob/main/docs/guide/agents.md),
+  [AI review](https://github.com/mk12002/stowscan/blob/main/docs/guide/ai.md), [hunting for new malware](https://github.com/mk12002/stowscan/blob/main/docs/guide/hunting.md)
+- [Evidence](https://github.com/mk12002/stowscan/blob/main/docs/EVIDENCE.md), [rule reference](https://github.com/mk12002/stowscan/blob/main/docs/rules.md), [calibration](https://github.com/mk12002/stowscan/blob/main/docs/CALIBRATION.md),
+  [comparison](https://github.com/mk12002/stowscan/blob/main/docs/COMPARISON.md), [vision](https://github.com/mk12002/stowscan/blob/main/docs/VISION.md)
+- [Architecture](https://github.com/mk12002/stowscan/blob/main/docs/architecture/overview.md), [threat model](https://github.com/mk12002/stowscan/blob/main/docs/THREAT_MODEL.md),
+  [security policy](https://github.com/mk12002/stowscan/blob/main/SECURITY.md)
+- [Contributing](https://github.com/mk12002/stowscan/blob/main/docs/CONTRIBUTING.md), [changelog](https://github.com/mk12002/stowscan/blob/main/CHANGELOG.md)
 
 This repository contains no malware. Every test fixture is a harmless imitation,
-and [a test](tests/test_inertness_guard.py) enforces that.
+and [a test](https://github.com/mk12002/stowscan/blob/main/tests/test_inertness_guard.py) enforces that.
 
 ## Roadmap
 
@@ -271,6 +271,6 @@ and [a test](tests/test_inertness_guard.py) enforces that.
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE). The bundled package lists come from other
-projects and one is under CC BY-SA 4.0; see [NOTICE](NOTICE). To cite Stowscan, use
-[CITATION.cff](CITATION.cff).
+Apache-2.0, see [LICENSE](https://github.com/mk12002/stowscan/blob/main/LICENSE). The bundled package lists come from other
+projects and one is under CC BY-SA 4.0; see [NOTICE](https://github.com/mk12002/stowscan/blob/main/NOTICE). To cite Stowscan, use
+[CITATION.cff](https://github.com/mk12002/stowscan/blob/main/CITATION.cff).

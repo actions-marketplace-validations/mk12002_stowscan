@@ -20,11 +20,10 @@ beyond Python 3.11.
 ## Install
 
 ```sh
-pip install git+https://github.com/mk12002/stowscan
+pip install stowscan
 ```
 
-Once 0.2.0 is on PyPI, `pip install stowscan` will work, and so will `uvx stowscan`
-without installing anything.
+`uvx stowscan` runs it without installing anything.
 
 ## Start here
 

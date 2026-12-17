@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640">
+  <title>Stowscan: is this repository safe to open, install and build?</title>
+  <rect width="1280" height="640" fill="#1b1f27"/>
+  <rect width="12" height="640" fill="#b3541e"/>
+  <g font-family="system-ui,'Segoe UI',sans-serif">
+    <text x="80" y="118" fill="#e08a4b" font-size="34" font-weight="700">Stowscan</text>
+    <text x="80" y="218" fill="#f4f1ea" font-size="62" font-weight="800">Is this repository safe to</text>
+    <text x="80" y="292" fill="#f4f1ea" font-size="62" font-weight="800">open, install and build?</text>
+    <text x="80" y="560" fill="#a5afbe" font-size="28">npm, PyPI, Go and Cargo. Works offline. Never runs the code it reads.</text>
+  </g>
+  <rect x="80" y="346" width="1120" height="148" rx="10" fill="#12151b"/>
+  <g font-family="'Cascadia Code',Consolas,monospace" font-size="25">
+    <text x="108" y="392" fill="#61c554">$ stowscan diff main</text>
+    <text x="108" y="430" fill="#ff7b72" font-weight="700">P0 stop  lodash</text>
+    <text x="108" y="468" fill="#c9d1dc">the lockfile entry for 'lodash' installs 'lodash-utils-x' instead</text>
+  </g>
+</svg>
