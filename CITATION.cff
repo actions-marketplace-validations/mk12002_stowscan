@@ -9,13 +9,16 @@ abstract: >-
   Cargo, with zero runtime dependencies.
 type: software
 authors:
-  - family-names: Kumar
-    given-names: Mohit
+  - family-names: "Kumar"
+    given-names: "Mohit"
+    alias: "mk12002"
+    email: "101984997+mk12002@users.noreply.github.com"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"   # add your free ORCID iD from https://orcid.org
 version: 0.2.0
 date-released: "2026-12-16"
 license: Apache-2.0
 repository-code: "https://github.com/mk12002/stowscan"
-url: "https://github.com/mk12002/stowscan"
+url: "https://mk12002.github.io/stowscan/"
 keywords:
   - security
   - supply-chain

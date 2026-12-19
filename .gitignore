@@ -67,3 +67,5 @@ docs/images/blog
 
 # Local engineering handbook (learning material, not shipped)
 stowscan_breakdown/
+# Private launch and promotion playbook (kept local, not published)
+DISTRIBUTION.md
