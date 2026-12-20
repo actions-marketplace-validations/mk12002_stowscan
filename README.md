@@ -272,21 +272,19 @@ and [a test](https://github.com/mk12002/stowscan/blob/main/tests/test_inertness_
 <!-- toolbox:start -->
 ## More tools from the same author
 
-Stowscan is one of five open-source security scanners by [Mohit Kumar](https://github.com/mk12002),
+Stowscan is part of a family of open-source security scanners by [Mohit Kumar](https://github.com/mk12002),
 built on the same principles: static analysis, offline by default, SARIF output for code scanning,
 a GitHub Action, and the Apache-2.0 license.
 
 | Tool | The question it answers | Install |
 |---|---|---|
 | [Hornwork](https://github.com/mk12002/Hornwork) | Is this AI agent setup (MCP servers, models, skills, hooks, `CLAUDE.md`) safe to run? | `pip install hornwork` |
-| [Pipeward](https://github.com/mk12002/pipeward) | Can a pull request take over my CI/CD pipeline and its secrets? | `pip install pipeward` |
 | [Permtrail](https://github.com/mk12002/permtrail) | Who in my Kubernetes cluster can become cluster-admin, and how? | `pip install permtrail` |
-| [pqsift](https://github.com/mk12002/pqsift) | Which cryptography will quantum computers break, and what do I fix first? | `pip install pqsift` |
 <!-- toolbox:end -->
 
 ## Author
 
-Created and maintained by [Mohit Kumar](https://github.com/mk12002).
+Created and maintained by [Mohit Kumar](https://github.com/mk12002) (ORCID [0009-0001-6632-4193](https://orcid.org/0009-0001-6632-4193)).
 
 ## License
 

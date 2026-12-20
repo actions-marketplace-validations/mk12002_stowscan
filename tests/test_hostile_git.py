@@ -16,7 +16,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("git"), reason="needs git")
 
 
 def _git(cwd: Path, *args: str) -> str:
-    identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
     done = subprocess.run(["git", *identity, *args], cwd=cwd, check=True, capture_output=True, text=True)
     return done.stdout.strip()
 
