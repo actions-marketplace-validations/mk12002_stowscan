@@ -1,7 +1,6 @@
 # Hugging Face Space / local demo dependencies.
 #
 # Gradio is a DEMO-ONLY dependency — the Stowscan package itself has zero runtime
-# dependencies. Until `stowscan` is on PyPI, install it straight from GitHub;
-# after publishing, replace the git URL with `stowscan>=0.2`.
+# dependencies. Raise the version below with each release.
 gradio>=4.44
-stowscan @ git+https://github.com/mk12002/stowscan.git
+stowscan==0.2.0

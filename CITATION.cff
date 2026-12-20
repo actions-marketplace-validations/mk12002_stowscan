@@ -15,6 +15,7 @@ authors:
     email: "101984997+mk12002@users.noreply.github.com"
     orcid: "https://orcid.org/0009-0001-6632-4193"
 version: 0.2.0
+doi: 10.5281/zenodo.25449494
 date-released: "2026-12-20"
 license: Apache-2.0
 repository-code: "https://github.com/mk12002/stowscan"

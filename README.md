@@ -18,6 +18,8 @@ one was real malware, [nine hours old](https://github.com/mk12002/stowscan/blob/
 
 <p>
   <a href="https://github.com/mk12002/stowscan/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mk12002/stowscan/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://pypi.org/project/stowscan/"><img alt="PyPI" src="https://img.shields.io/pypi/v/stowscan"></a>
+  <a href="https://doi.org/10.5281/zenodo.25449494"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.25449494.svg"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
   <img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20deps-0-brightgreen">
