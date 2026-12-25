@@ -27,7 +27,7 @@
    If the numbers changed, update [calibration](CALIBRATION.md) and the README. If the
    behavior rules changed, repeat the [malware benchmark](EVIDENCE.md#repeat-it) as well.
 2. Set the version in `src/stowscan/__init__.py` (the package reads it from there) and
-   in `CITATION.cff`. Update the `uses: …@v…` and `rev:` examples in the README and
+   in `CITATION.cff` and both version fields in `server.json`. Update the `uses: …@v…` and `rev:` examples in the README and
    `docs/guide/ci.md`.
 3. Date the version in `CHANGELOG.md`.
 4. Commit, then tag:

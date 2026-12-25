@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -64,6 +65,10 @@ def test_versions_agree():
     assert f"version: {version}\n" in _read("CITATION.cff")
     assert f"## [{version}]" in _read("CHANGELOG.md")
     assert f"mk12002/stowscan@v{version}" in _read("README.md")
+    server = json.loads(_read("server.json"))
+    assert {server["version"], server["packages"][0]["version"]} == {version}
+    # the MCP registry looks for this line in the README on PyPI
+    assert f"<!-- mcp-name: {server['name']} -->" in _read("README.md")
 
 
 def test_readme_links_work_on_pypi():

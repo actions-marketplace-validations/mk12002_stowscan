@@ -1,13 +1,16 @@
 # Changelog
 
-All notable changes to Stowscan are documented here.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to Stowscan are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-20
+### Added
+
+- `server.json` and the name line in the README, so the MCP registry can list `stowscan mcp`.
+
+## [0.2.0] — 2026-12-20
 
 ### Breaking
 - **Stowaway is now Stowscan.** The old name was taken on PyPI, npm and crates.io and
@@ -102,7 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tools/build_data.py`.
 - The code moved to a `src/` layout.
 
-## 0.1.0 - 2026-08-07
+## [0.1.0] — 2026-08-07
 
 Initial public release. Offline software supply-chain integrity scanner for
 **npm, PyPI, Go, and Cargo** — catches the attacks that have no CVE.

@@ -54,3 +54,5 @@ The default is text in the terminal. `--format` adds JSON, SARIF for code scanni
 Markdown for pull requests, and a single HTML file to hand to someone else:
 
 ![HTML report: summary and findings by package](images/report-hero.png)
+
+Created and maintained by [Mohit Kumar](https://github.com/mk12002) (ORCID [0009-0001-6632-4193](https://orcid.org/0009-0001-6632-4193)).
