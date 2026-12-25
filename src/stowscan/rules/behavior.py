@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import math
 import re
+from bisect import bisect_right
+from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import islice
 
@@ -172,7 +174,7 @@ _PATTERNS: list[_Pattern] = [
         "rust",
         Severity.MEDIUM,
         Confidence.MEDIUM,
-        "build.rs uses a network API",
+        "compile-time Rust code uses a network API",
         _REVIEW,
     ),
     # ---- B2: environment harvesting (bulk only) ---------------------------
@@ -200,7 +202,7 @@ _PATTERNS: list[_Pattern] = [
         "rust",
         Severity.MEDIUM,
         Confidence.MEDIUM,
-        "build.rs enumerates the entire environment",
+        "compile-time Rust code enumerates the entire environment",
         _REVIEW,
     ),
     _p(
@@ -643,11 +645,51 @@ def _whole_script(
     )
 
 
+# "cu" + "rl": a word split so that a search does not find it.
+_JOIN_RE = re.compile(r"""['"`]\s{0,20}\+\s{0,20}['"`]""")
+
+
+def _joined_strings(source: str) -> tuple[str, list[tuple[int, int]]]:
+    """The source with string pieces that are added together written as one, and
+    (position in it, position in the original) wherever the two shift."""
+    parts: list[str] = []
+    shifts: list[tuple[int, int]] = []
+    at = length = 0
+    for m in _JOIN_RE.finditer(source):
+        parts.append(source[at : m.start()])
+        length += m.start() - at
+        at = m.end()
+        shifts.append((length, at))
+    parts.append(source[at:])
+    return "".join(parts), shifts
+
+
+def _split_words(script: InstallScript, tried: list[_Pattern]) -> Iterator[tuple[_Pattern, int]]:
+    """Patterns that match only once the pieces are put together, with the
+    position in the original source. Only keywords count: long literals are
+    wrapped over several lines for honest reasons."""
+    if script.language not in ("js", "python") or not _JOIN_RE.search(script.source):
+        return
+    text, shifts = _joined_strings(script.source)
+    starts = [new for new, _ in shifts]
+    for pat in tried:
+        if "embeds a large" in pat.message:
+            continue
+        for m in pat.regex.finditer(text):
+            first, last = bisect_right(starts, m.start()), bisect_right(starts, m.end())
+            if first == last:
+                continue  # no join inside the match: it was already visible
+            new, old = shifts[first - 1] if first else (0, 0)
+            yield pat, old + m.start() - new
+            break
+
+
 def _scan_script(script: InstallScript) -> list[Finding]:
     findings: list[Finding] = []
     fired: set[tuple[str, str, int]] = set()
     digest = content_digest(script.source)
     import_time = script.trigger == "import"
+    unmatched: list[_Pattern] = []
     for pat in _PATTERNS:
         if script.language not in pat.languages:
             continue
@@ -682,6 +724,29 @@ def _scan_script(script: InstallScript) -> list[Finding]:
                 )
             )
             break  # one finding per pattern per script keeps output readable
+        else:
+            unmatched.append(pat)
+
+    for pat, index in _split_words(script, unmatched):
+        if _in_comment(script.source, index, script.language):
+            continue
+        findings.append(
+            Finding(
+                rule_id=pat.rule_id,
+                package=script.package,
+                evidence=Evidence(
+                    script.file_path, _line_of(script.source, index), _snippet(script.source, index)
+                ),
+                confidence=pat.confidence,
+                severity=pat.severity,
+                message=(
+                    f"{_worded(pat.message, script.trigger)}, spelled in pieces that are joined "
+                    f"when it runs (origin: {script.origin})"
+                ),
+                remediation=pat.remediation,
+                content_hash=digest,
+            )
+        )
 
     packed = _PACKED_RE.search(script.source) if _RUNS_TEXT_RE.search(script.source) else None
     if packed and script.language in ("js", "python") and not any(f.severity >= Severity.HIGH for f in findings):

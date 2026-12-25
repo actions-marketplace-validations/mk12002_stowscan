@@ -37,7 +37,7 @@ def where(finding: Finding) -> str:
 def headline(report: Report) -> str:
     """The score, or the reason there is none."""
     if report.coverage == "none":
-        return "not analyzed (no supported manifest, lockfile or configuration found)"
+        return f"not analyzed ({report.why_not_analyzed})"
     suffix = " (partial coverage)" if report.coverage == "partial" else ""
     return f"{report.project_score}/100{suffix}"
 

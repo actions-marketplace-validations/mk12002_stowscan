@@ -50,7 +50,7 @@ stowscan explain R4-MISMATCH          # what a rule means, and when it is wrong
 
 ## Reports
 
-The default is text in the terminal. `--format` adds JSON, SARIF for code scanning,
+The default is text in the terminal. `--format` adds JSON, SARIF for code scanning, a CycloneDX SBOM,
 Markdown for pull requests, and a single HTML file to hand to someone else:
 
 ![HTML report: summary and findings by package](images/report-hero.png)

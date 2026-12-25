@@ -18,6 +18,7 @@ from pathlib import Path
 
 from stowscan.core.corpus import normalize_name
 from stowscan.core.models import InstallScript, PackageIndex, PackageRef, RepoFile, ScanContext
+from stowscan.ecosystems.approvals import from_settings
 from stowscan.ecosystems.base import Ecosystem, read_text_capped, rel
 from stowscan.ecosystems.hooks import follow
 from stowscan.ecosystems.npm_locks import split_locator, strip_jsonc
@@ -32,6 +33,8 @@ _AGENT_SETTINGS_RE = re.compile(r"(^|/)\.(claude|gemini)/settings(\.local)?\.jso
 _MCP_RE = re.compile(r"(^|/)(\.mcp\.json|\.(cursor|vscode|claude)/mcp\.json)$")
 _WORKFLOW_RE = re.compile(r"(^|/)\.github/(workflows/[^/]+|actions/.+/action)\.ya?ml$")
 _AGENT_DOC_RE = re.compile(r"(^|/)\.(claude|cursor|codex|gemini)/.+\.(md|mdc)$")
+
+_JSON_KINDS = {"agent-settings", "mcp", "tasks", "devcontainer"}
 
 
 def kind_of(path: str) -> str:
@@ -193,8 +196,14 @@ class RepoEcosystem(Ecosystem):
 
     def parse_manifest(self, path: Path, ctx: ScanContext) -> None:
         text = read_text_capped(path, ctx)
-        if text is not None:
-            ctx.repo_files.append(RepoFile(rel(path, ctx), text))
+        if text is None:
+            return
+        file = RepoFile(rel(path, ctx), text)
+        ctx.repo_files.append(file)
+        ctx.approvals += from_settings(text, file.path)
+        if kind_of(file.path) in _JSON_KINDS and text.strip() and load_json(text) is None:
+            ctx.unread.add(file.path)
+            ctx.gaps.append(f"{file.path} did not parse, so commands in it were not checked")
 
     def parse_lockfile(self, path: Path, ctx: ScanContext) -> None:
         return None  # nothing here has a lockfile

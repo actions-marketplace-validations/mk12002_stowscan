@@ -77,7 +77,7 @@ CATALOG = [
     {
         "id": "R9-POLICY",
         "name": "Weakened install policy",
-        "description": "Package-manager settings that allow all build scripts, skip TLS or checksum verification, use a plaintext registry, or turn off release-age and git-dependency protections.",
+        "description": "Package-manager settings that allow all install or build scripts, skip TLS or checksum verification, use a plaintext registry, or turn off release-age and git-dependency protections.",
         "fp_note": "Some are deliberate trade-offs. Each finding names the setting.",
     },
     {
@@ -341,6 +341,9 @@ _POLICY: list[tuple[re.Pattern[str], Severity, str]] = [
     for p, severity, message in (
         (rf"^\s*(dangerously-?allow-?all-?builds)\s*[:=]\s*{_ON}", Severity.MEDIUM,
          "every dependency may run build scripts"),
+        # In .npmrc a name on its own means true.
+        (rf"^\s*(dangerously-allow-all-scripts)\s*(?:$|=\s*{_ON})", Severity.MEDIUM,
+         "every dependency may run install scripts"),
         (rf"^\s*(strict-ssl|enableStrictSsl)\s*[:=]\s*{_OFF}", Severity.HIGH,
          "TLS certificates are not verified, so downloads can be replaced in transit"),
         (r"^\s*((?:@[\w.-]+:)?registry|npmRegistryServer)\s*[:=]\s*['\"]?http://(?!localhost|127\.)", Severity.HIGH,
@@ -348,7 +351,7 @@ _POLICY: list[tuple[re.Pattern[str], Severity, str]] = [
         (r"^\s*(unsafeHttpWhitelist)\s*:", Severity.MEDIUM, "some hosts may be contacted without encryption"),
         (r"^\s*(checksumBehavior)\s*:\s*['\"]?(ignore|update)", Severity.MEDIUM,
          "package checksums are not enforced"),
-        (rf"^\s*(minimumReleaseAge|minimum-release-age|npmMinimalAgeGate)\s*[:=]\s*{_OFF}", Severity.LOW,
+        (rf"^\s*(minimumReleaseAge|minimum-release-age|min-release-age|npmMinimalAgeGate)\s*[:=]\s*{_OFF}", Severity.LOW,
          "brand-new releases install at once, before anyone can spot a compromised one"),
         (rf"^\s*(blockExoticSubdeps|block-exotic-subdeps)\s*[:=]\s*{_OFF}", Severity.LOW,
          "dependencies may pull their own dependencies from git or plain URLs"),

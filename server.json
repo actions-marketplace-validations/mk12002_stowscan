@@ -3,7 +3,7 @@
   "name": "io.github.mk12002/stowscan",
   "title": "Stowscan",
   "description": "Check packages and repositories for malware, typosquats and tampering before installing.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "websiteUrl": "https://mk12002.github.io/stowscan/",
   "repository": {
     "url": "https://github.com/mk12002/stowscan",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "stowscan",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

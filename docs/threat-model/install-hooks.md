@@ -34,11 +34,16 @@ classes, each a rule id:
 ## Which code is read
 
 - Lifecycle scripts in your own `package.json`, plus `setup.py` and `build.rs`.
+- The source of your own Rust procedural macros, which the compiler runs on every build. The code
+  of downloaded crates is not read.
 - The same for every package already in `node_modules`, and `.pth` startup files in
   virtual environments.
 - The files those commands run, the files *those* import, and the scripts they start
   with `child_process`, `subprocess` or a shell, up to 60 files.
 - The project's own modules that `setup.py` imports.
+- A build backend inside the project, named with `backend-path` in `pyproject.toml`, and the build hooks of
+  Hatch (`hatch_build.py`), Poetry (`[tool.poetry.build] script`) and PDM (`pdm_build.py`). A build runs these
+  the way it runs `setup.py`.
 - Commands inside `binding.gyp`, which npm runs when a package has no install script.
 - The main file of each installed npm package and the `__init__.py` of Python packages.
   They run on first use. Ordinary library code lives there, so only signs that no library

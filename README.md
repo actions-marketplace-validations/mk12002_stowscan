@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: mk12002/stowscan@v0.2.0
+      - uses: mk12002/stowscan@v0.3.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
           fail-on: P1
@@ -177,7 +177,7 @@ The same options work for `scan` and `diff`.
 
 | Option | Effect |
 |---|---|
-| `--format LIST` | Any of `text` (default), `json`, `html`, `sarif`, `markdown`, or `all` |
+| `--format LIST` | Any of `text` (default), `json`, `html`, `sarif`, `markdown`, `cyclonedx`, or `all` |
 | `--out DIR` | Where files go (default `./stowscan-report`); `-` prints one format |
 | `--fail-on P0..P3` | Exit 1 at or above this priority |
 | `--require-complete` | Exit 1 if anything could not be read |
@@ -245,8 +245,12 @@ More in [`examples/`](https://github.com/mk12002/stowscan/tree/main/examples).
   counts, because those need the network.
 - It does not look for CVEs. Use it next to `npm audit`, `pip-audit` or
   OSV-Scanner.
-- It reads code that runs at install, when Python starts, or when a package is first
+- It reads code that runs at install, during a build, when Python starts, or when a package is first
   imported, not every file of a package.
+- It does not read code that runs because you start a tool yourself: a `Makefile`, `conftest.py`, test files
+  or `npm run` scripts that no hook calls. Read those before you run `make` or `pytest` in a project you do not
+  trust.
+- Words split with `+` are put together, but text built from character arrays, variables or a cipher is not.
 - Install scripts are read only from `node_modules`. To check dependencies before
   they run, use `npm ci --ignore-scripts`, then `stowscan scan`.
 - RubyGems, Maven, Gradle, NuGet, Composer and others are detected and listed as

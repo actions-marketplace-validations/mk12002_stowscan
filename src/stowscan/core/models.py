@@ -187,6 +187,15 @@ class InstallScript:
 
 
 @dataclass(frozen=True)
+class LockedFile:
+    """One downloadable file of a locked package (a wheel or source archive)."""
+
+    name: str  # file name
+    url: str = ""  # where it comes from, if the lockfile says so
+    hashed: bool = False
+
+
+@dataclass(frozen=True)
 class LockedPackage:
     """A package entry as pinned in a lockfile."""
 
@@ -198,6 +207,7 @@ class LockedPackage:
     depth: int = 0  # nesting depth for npm lock v2/v3 paths
     has_install_script: bool = False  # the lockfile says it runs code on install
     outside: tuple[str, ...] = ()  # its own dependencies that skip the registry
+    files: tuple[LockedFile, ...] = ()  # the exact files to download, where listed
 
 
 @dataclass(frozen=True)
@@ -243,8 +253,20 @@ class ScanContext:
     lockfile_paths: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     gaps: list[str] = field(default_factory=list)  # what could not be analyzed
+    approvals: list[ScriptApproval] = field(default_factory=list)
+    unread: set[str] = field(default_factory=set)  # files that gave nothing at all
     findings: list[Finding] = field(default_factory=list)  # parser-level
     # findings (e.g. malformed manifest -> LOW), merged by the engine
+
+
+@dataclass(frozen=True)
+class ScriptApproval:
+    """The project lets this dependency run its install script."""
+
+    name: str
+    version: str  # "" for any version
+    path: str
+    line: int
 
 
 @dataclass(frozen=True)
@@ -294,7 +316,9 @@ class Report:
     score_formula: str = ""
     warnings: list[str] = field(default_factory=list)  # skipped/malformed files
     gaps: list[str] = field(default_factory=list)  # what the scan could not see
+    nothing_read: bool = False  # files were found, and none of them could be read
     stats: dict[str, int] = field(default_factory=dict)
+    packages: list[PackageRef] = field(default_factory=list)  # everything seen, for the inventory
     changes: list[PackageChange] | None = None  # set by `stowscan diff` only
     ai_review: AiReview | None = None  # set by `--ai` only
 
@@ -302,9 +326,16 @@ class Report:
     def coverage(self) -> str:
         """"complete", "partial", or "none". A score only means something next
         to this: 100 with coverage "none" is an unread project, not a clean one."""
-        if not self.ecosystems_scanned:
+        if not self.ecosystems_scanned or self.nothing_read:
             return "none"
         return "partial" if self.gaps else "complete"
+
+    @property
+    def why_not_analyzed(self) -> str:
+        """For coverage "none": what went wrong, in words."""
+        if self.nothing_read:
+            return "the files that were found could not be read"
+        return "no supported manifest, lockfile or configuration found"
 
     def finalize(self) -> None:
         """Sort everything by stable keys. Call before emitting."""

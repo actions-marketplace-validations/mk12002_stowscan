@@ -63,20 +63,23 @@
   <text x="40" y="464" font-size="12" fill="#616e7c">· concrete remediation</text>
 
   <!-- ===== Bottom-right: Emitters ===== -->
-  <rect x="640" y="356" width="260" height="130" rx="10" fill="#fff" stroke="#c9bfa8"/>
-  <text x="770" y="388" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2933">Emitters (deterministic)</text>
-  <rect x="652" y="410" width="44" height="46" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
-  <text x="674" y="437" text-anchor="middle" font-size="12" fill="#2d6a4f">text</text>
-  <rect x="701" y="410" width="44" height="46" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
-  <text x="723" y="437" text-anchor="middle" font-size="12" fill="#2d6a4f">JSON</text>
-  <rect x="750" y="410" width="44" height="46" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
-  <text x="772" y="437" text-anchor="middle" font-size="12" fill="#2d6a4f">HTML</text>
-  <rect x="799" y="410" width="44" height="46" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
-  <text x="821" y="437" text-anchor="middle" font-size="12" fill="#2d6a4f">SARIF</text>
-  <rect x="848" y="410" width="44" height="46" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
-  <text x="870" y="437" text-anchor="middle" font-size="12" fill="#2d6a4f">MD</text>
+  <rect x="590" y="356" width="310" height="130" rx="10" fill="#fff" stroke="#c9bfa8"/>
+  <text x="745" y="388" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2933">Emitters (deterministic)</text>
+  <rect x="600" y="406" width="44" height="40" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
+  <text x="622" y="430" text-anchor="middle" font-size="12" fill="#2d6a4f">text</text>
+  <rect x="649" y="406" width="44" height="40" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
+  <text x="671" y="430" text-anchor="middle" font-size="12" fill="#2d6a4f">JSON</text>
+  <rect x="698" y="406" width="44" height="40" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
+  <text x="720" y="430" text-anchor="middle" font-size="12" fill="#2d6a4f">HTML</text>
+  <rect x="747" y="406" width="44" height="40" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
+  <text x="769" y="430" text-anchor="middle" font-size="12" fill="#2d6a4f">SARIF</text>
+  <rect x="796" y="406" width="44" height="40" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
+  <text x="818" y="430" text-anchor="middle" font-size="12" fill="#2d6a4f">MD</text>
+  <rect x="845" y="406" width="44" height="40" rx="6" fill="#eef3ef" stroke="#2d6a4f"/>
+  <text x="867" y="430" text-anchor="middle" font-size="12" fill="#2d6a4f">SBOM</text>
+  <text x="745" y="470" text-anchor="middle" font-size="11.5" fill="#616e7c">SBOM = CycloneDX · every format lists unread files</text>
 
   <!-- ===== Footer ===== -->
   <line x1="40" y1="522" x2="900" y2="522" stroke="#d8cfba" stroke-width="1"/>
-  <text x="470" y="550" text-anchor="middle" font-size="12" fill="#616e7c">--fail-on P0..P3 gates CI  ·  --baseline suppresses accepted findings  ·  fingerprints dedup findings across runs</text>
+  <text x="470" y="550" text-anchor="middle" font-size="12" fill="#616e7c">--fail-on P0..P3 gates CI  ·  --require-complete fails if files could not be read  ·  --baseline hides accepted findings</text>
 </svg>

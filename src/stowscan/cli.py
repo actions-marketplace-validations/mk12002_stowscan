@@ -7,6 +7,7 @@ Exit codes: 0 = success (no gated findings), 1 = a gate tripped (--fail-on,
 from __future__ import annotations
 
 import argparse
+import difflib
 import logging
 import os
 import sys
@@ -23,6 +24,7 @@ from stowscan.core.corpus import ECOSYSTEMS, Corpus, load_corpus
 from stowscan.core.engine import scan
 from stowscan.core.models import Priority, Report
 from stowscan.emitters import (
+    cyclonedx_emitter,
     html_emitter,
     json_emitter,
     markdown_emitter,
@@ -39,6 +41,7 @@ _EMITTERS = {
     "html": (html_emitter.emit, "stowscan-report.html"),
     "sarif": (sarif_emitter.emit, "stowscan-report.sarif"),
     "markdown": (markdown_emitter.emit, "stowscan-report.md"),
+    "cyclonedx": (cyclonedx_emitter.emit, "stowscan-report.cdx.json"),
 }
 _DEFAULT_OUT = "./stowscan-report"
 _FORMATS = ("text", *_EMITTERS, "all")
@@ -468,6 +471,14 @@ def _with_default_command(argv: list[str]) -> list[str]:
     return ["scan", *argv]
 
 
+def _mistyped_command(argv: list[str]) -> str:
+    """The command `stowscan chekc npm foo` was meant to be, or ''."""
+    if not argv or argv[0].startswith("-") or argv[0] in _COMMANDS or os.path.lexists(argv[0]):
+        return ""
+    close = difflib.get_close_matches(argv[0], sorted(_COMMANDS), n=1)
+    return close[0] if close else ""
+
+
 def main(argv: list[str] | None = None) -> int:
     # On Windows, pipes and files default to a legacy code page. Reports and MCP
     # messages are UTF-8 everywhere, and no package name may crash the output.
@@ -477,8 +488,13 @@ def main(argv: list[str] | None = None) -> int:
             reconfigure(encoding="utf-8", errors="replace")
         elif reconfigure:
             reconfigure(errors="replace")
+    argv = sys.argv[1:] if argv is None else argv
+    if meant := _mistyped_command(argv):
+        name = text_emitter.clean(argv[0])
+        print(f"error: '{name}' is not a command, folder or file. Did you mean '{meant}'?", file=sys.stderr)
+        return 2
     parser = _build_parser()
-    args = parser.parse_args(_with_default_command(sys.argv[1:] if argv is None else argv))
+    args = parser.parse_args(_with_default_command(argv))
     commands = {
         "scan": lambda: _cmd_scan(args),
         "diff": lambda: _cmd_scan(args),
