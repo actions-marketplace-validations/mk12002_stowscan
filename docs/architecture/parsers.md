@@ -26,7 +26,7 @@ an **honest scope statement per ecosystem** is part of the design.
 |---|---|---|---|
 | **npm** | `package.json`, package-lock v1–v3, `npm-shrinkwrap.json`, Yarn classic and Berry, pnpm lock v5–v9, `bun.lock` | Lifecycle scripts, `binding.gyp`, **and** the files they run | Read for the project and for packages in `node_modules`. The binary `bun.lockb` is reported as a gap. |
 | **PyPI** | `requirements*.txt`, `pyproject.toml` (PEP 621, Poetry, uv), `setup.py`, `setup.cfg`, `Pipfile`; Poetry, uv, PDM, Pipenv and `pylock.toml` locks | `setup.py` runs at install; `.pth` files run at every Python start | `setup.py` is parsed **statically**, never executed. |
-| **Cargo** | `Cargo.toml`, `Cargo.lock` | `build.rs` build scripts (auto-detected, or the explicit `build = "…"` key) | Path/local dependencies are skipped (not registry packages). |
+| **Cargo** | `Cargo.toml`, `Cargo.lock` | `build.rs` build scripts (auto-detected, or the explicit `build = "…"` key) and procedural macros (`proc-macro = true`), which the compiler runs | Path/local dependencies are skipped (not registry packages). The code inside downloaded crates is not read. |
 | **Go** | `go.mod`, `go.sum` | **None.** Go modules have no install-time execution hook. | The parser says so explicitly rather than over-applying R3 — an honest scope statement beats a noisy rule. |
 | **repo** | `.vscode/`, `.claude/`, `.cursor/`, `.gemini/`, `.mcp.json`, dev containers, workflows, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`, `pip.conf` | Editor tasks, agent hooks, git hooks | Not a package ecosystem. Feeds R7, R8 and R9. |
 
@@ -61,10 +61,11 @@ The input is hostile. Every parser obeys the same rules, enforced by review and
 
 Detection compares **normalized** names, while the original is preserved for
 display. `corpus.normalize_name(name, ecosystem)` lowercases, NFKC-folds Unicode
-(so confusable codepoints collapse), and folds separators **only where the
+(so full-width letters collapse), and folds separators **only where the
 registry itself treats them as equivalent** (PyPI treats `-` and `_` alike; npm
 does not). Getting this per-ecosystem rule right is what keeps R1 both sensitive
-and calibrated.
+and calibrated. NFKC leaves Cyrillic and Greek letters alone, so
+`corpus.latin_lookalike` compares those separately.
 
 ## Adding an ecosystem
 

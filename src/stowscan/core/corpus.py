@@ -80,10 +80,41 @@ HOMOGLYPH_PAIRS: list[tuple[str, str]] = [
 ]
 
 
+# Letters of other alphabets that look like a Latin letter. NFKC does not fold them.
+_LOOKALIKES = str.maketrans(
+    {
+        **dict(zip("абвгԁеһіјкӏмопԛрсѕтѵԝхуʏ", "a6brdehijklmonqpcstvwxyy", strict=True)),
+        **dict(zip("αβγδεικνορτυχω", "abyoeikvoptuxw", strict=True)),
+        "ı": "i",
+        "ɑ": "a",
+        "ɡ": "g",
+        "ℓ": "l",
+        "ø": "o",
+        "đ": "d",
+        "ł": "l",
+        "ß": "b",
+    }
+)
+
+
+def latin_lookalike(name: str) -> str:
+    """The plain-ASCII name this one imitates, or "" if it is ASCII already.
+
+    Registries accept ASCII names only, so this matters for private registries
+    and for names that arrive in a manifest by copy and paste.
+    """
+    if name.isascii():
+        return ""
+    plain = unicodedata.normalize("NFKD", name.lower()).translate(_LOOKALIKES)
+    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
+    return plain if plain.isascii() else ""
+
+
 def normalize_name(name: str, ecosystem: str) -> str:
     """Canonical comparison form. The original is preserved for display.
 
-    Lowercase everywhere; NFKC-fold Unicode so confusable codepoints collapse;
+    Lowercase everywhere; NFKC-fold Unicode so compatibility forms (full-width
+    letters) collapse. Letters of other alphabets stay: see `latin_lookalike`;
     separator folding only where the registry itself treats separators as
     equivalent (PyPI).
     """

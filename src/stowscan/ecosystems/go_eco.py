@@ -107,7 +107,7 @@ class GoEcosystem(Ecosystem):
             if not m:
                 ctx.findings.append(
                     malformed_finding(
-                        ctx, path, f"malformed go.sum line {line_no}: {line[:80]!r}"
+                        ctx, path, f"malformed go.sum line {line_no}: {line[:80]!r}", partly=True
                     )
                 )
                 continue

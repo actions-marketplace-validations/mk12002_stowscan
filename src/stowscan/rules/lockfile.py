@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
+from dataclasses import replace
 from urllib.parse import unquote
 
 from stowscan.core.corpus import Corpus
@@ -12,6 +13,7 @@ from stowscan.core.models import (
     Confidence,
     Evidence,
     Finding,
+    LockedFile,
     LockedPackage,
     PackageRef,
     ScanContext,
@@ -29,13 +31,13 @@ CATALOG = [
     {
         "id": "R4-HASH",
         "name": "Integrity hash issues",
-        "description": "Missing integrity fields where the lockfile format supports them, or algorithm downgrades (sha1 where sha512 is standard).",
+        "description": "Missing integrity fields where the lockfile format supports them (npm, Cargo, uv, Poetry, PDM, pylock.toml), or algorithm downgrades (sha1 where sha512 is standard).",
         "fp_note": "Old lockfiles predate sha512 defaults; regenerate rather than panic.",
     },
     {
         "id": "R4-MISMATCH",
         "name": "Swapped package",
-        "description": "A lockfile entry downloads a different package or version than the one it claims to be. This is how a lockfile-only pull request injects code.",
+        "description": "A lockfile entry downloads a different package or version than the one it claims to be. This is how a lockfile-only pull request injects code. Checked for npm-family lockfiles and for uv, Poetry, PDM and pylock.toml.",
         "fp_note": "Rare. Aliases are recognized and excluded; some private registries use unusual URLs.",
     },
     {
@@ -213,12 +215,86 @@ def _integrity(ctx: ScanContext) -> Iterator[Finding]:
                 f"Cargo.lock entry for '{name}' has no checksum",
                 "Regenerate Cargo.lock; registry packages should always carry a checksum.",
             )
+        elif ctx.ecosystem == "pypi" and not lp.ref.source:
+            # Every current Python lockfile records a hash for each file it lists.
+            bare = [f.name for f in lp.files if not f.hashed]
+            if bare and _registry_host(lp) in ("", "pypi.org"):
+                yield _finding(
+                    "R4-HASH",
+                    lp.ref,
+                    Evidence(*where, f"{name} {version}: no hash for {bare[0]}"),
+                    Severity.MEDIUM,
+                    Confidence.MEDIUM,
+                    f"lockfile entry for '{name}' lists a file without a hash",
+                    "Regenerate the lockfile; pip, uv, Poetry and PDM can then reject a changed file.",
+                )
 
 
 # -- swapped packages --------------------------------------------------------
 
 
+_ARCHIVE_RE = re.compile(r"\.(?:whl|tar\.(?:gz|bz2|xz)|tgz|zip)$")
+_RELEASE_RE = re.compile(r"(?:v|\d+!)?(\d+(?:[._]\d+)*)")
+
+
+def _release(version: str) -> tuple[int, ...]:
+    """The numeric part of a Python version, so ``2023.07.0`` equals ``2023.7``."""
+    m = _RELEASE_RE.match(version.lower())
+    numbers = [int(n) for n in re.split(r"[._]", m.group(1))] if m else []
+    while numbers and numbers[-1] == 0:
+        numbers.pop()
+    return tuple(numbers)
+
+
+def _other_python_package(lp: LockedPackage, file: LockedFile) -> bool:
+    """Is this wheel or archive for a different name or version than the entry says?"""
+    if not _ARCHIVE_RE.search(file.name):
+        return False
+    stem = _ARCHIVE_RE.sub("", file.name)
+    if file.name.endswith(".whl"):
+        name, _, rest = stem.partition("-")
+        version = rest.partition("-")[0]
+        same_name = _python_name(name) == _python_name(lp.ref.name)
+    else:
+        prefix = _python_name(lp.ref.name) + "-"
+        same_name = _python_name(stem).startswith(prefix)
+        # Separators may be doubled in the file name, so count from the right.
+        version = stem[len(stem) - len(_python_name(stem)) + len(prefix) :]
+    if not same_name:
+        return True
+    if not lp.ref.version:
+        return False
+    return not _RELEASE_RE.match(version.lower()) or _release(version) != _release(lp.ref.version)
+
+
+def _python_name(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _python_mismatches(ctx: ScanContext) -> Iterator[Finding]:
+    for lp in ctx.locked:
+        if lp.ref.source:
+            continue  # the manifest chose this address, R4-SOURCE covers it
+        wrong = next((f for f in lp.files if _other_python_package(lp, f)), None)
+        if wrong:
+            yield _swapped(lp, f"{lp.ref.name} {lp.ref.version}".strip(), wrong.name, wrong.url)
+
+
+def _swapped(lp: LockedPackage, claimed: str, actual: str, url: str) -> Finding:
+    return _finding(
+        "R4-MISMATCH",
+        lp.ref,
+        Evidence(lp.lockfile_path, lp.line, f"{claimed} -> {url or actual}"[:200]),
+        Severity.HIGH,
+        Confidence.HIGH,
+        f"the lockfile entry for '{claimed}' installs '{actual}' instead",
+        "Do not install. Find the commit that changed this line, then regenerate the lockfile from the manifest.",
+    )
+
+
 def _mismatches(ctx: ScanContext) -> Iterator[Finding]:
+    if ctx.ecosystem == "pypi":
+        yield from _python_mismatches(ctx)
     if ctx.ecosystem != "npm":
         return
     # Names each manifest asks for by their own name, so that a lock entry
@@ -244,15 +320,7 @@ def _mismatches(ctx: ScanContext) -> Iterator[Finding]:
             if (_folder(lp.lockfile_path), lp.ref.normalized) in plain:
                 claimed, actual = lp.ref.name, "code from a git repository"
         if claimed:
-            yield _finding(
-                "R4-MISMATCH",
-                lp.ref,
-                Evidence(lp.lockfile_path, lp.line, f"{claimed} -> {lp.registry_url or actual}"[:200]),
-                Severity.HIGH,
-                Confidence.HIGH,
-                f"the lockfile entry for '{claimed}' installs '{actual}' instead",
-                "Do not install. Find the commit that changed this line, then regenerate the lockfile from the manifest.",
-            )
+            yield _swapped(lp, claimed, actual, lp.registry_url)
 
 
 # -- registries --------------------------------------------------------------
@@ -267,12 +335,30 @@ def _registry_host(lp: LockedPackage) -> str:
     return url_host(lp.registry_url)
 
 
+def _from_files(lp: LockedPackage, standard: set[str], trusted: Collection[str]) -> LockedPackage:
+    """The entry as its files are really downloaded.
+
+    uv, PDM and pylock name the registry and, separately, the address of each file.
+    An entry can claim pypi.org and still fetch its files from another host.
+    """
+    if _registry_host(lp) not in standard | {""}:
+        return lp
+    for file in lp.files:
+        host = url_host(file.url)
+        if host and (host not in standard | set(trusted) or file.url.startswith("http://")):
+            return replace(lp, registry_url=file.url)
+    return lp
+
+
 def _registries(ctx: ScanContext, corpus: Corpus) -> Iterator[Finding]:
     standard = _STANDARD_REGISTRY_HOSTS.get(ctx.ecosystem, set())
     chosen = {(d.normalized, url_host(d.resolved_from)) for d in ctx.declared if d.source}
     odd: dict[str, list[LockedPackage]] = defaultdict(list)
     hosts: Counter[str] = Counter()
-    for lp in ctx.locked:
+    for entry in ctx.locked:
+        lp = entry
+        if entry.files and not entry.ref.source:
+            lp = _from_files(entry, standard, corpus.trusted_registries)
         url = lp.registry_url
         if not url or lp.ref.source == "git":
             continue

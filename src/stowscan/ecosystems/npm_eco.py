@@ -13,6 +13,7 @@ from typing import Any
 from stowscan.core.corpus import normalize_name
 from stowscan.core.models import InstallScript, PackageRef, ScanContext
 from stowscan.ecosystems import npm_locks
+from stowscan.ecosystems.approvals import from_manifest
 from stowscan.ecosystems.base import (
     MAX_SCRIPT_BYTES,
     Ecosystem,
@@ -135,6 +136,7 @@ class NpmEcosystem(Ecosystem):
             for name in forced if isinstance(forced, dict) else {}:
                 name = str(name).removeprefix("**/")
                 ctx.unlocked.add((folder, normalize_name(name.partition("@npm:")[0], "npm")))
+        ctx.approvals += from_manifest(data, text, manifest)
         self._pending.append((path, data, text))
 
     # -- lockfiles ----------------------------------------------------------
@@ -143,6 +145,7 @@ class NpmEcosystem(Ecosystem):
         lock = rel(path, ctx)
         if path.name == "bun.lockb":
             if not (path.parent / "bun.lock").is_file():
+                ctx.unread.add(lock)
                 ctx.gaps.append(f"{lock} is binary; run `bun install --save-text-lockfile` to make it readable")
             return
         text = read_text_capped(path, ctx)
@@ -155,6 +158,7 @@ class NpmEcosystem(Ecosystem):
             return
         ctx.locked.extend(entries)
         if not entries and path.suffix != ".json" and "resol" in text and "@workspace:" not in text:
+            ctx.unread.add(lock)
             ctx.gaps.append(f"{lock} has an unrecognized layout and was not analyzed")
 
     # -- install scripts ----------------------------------------------------

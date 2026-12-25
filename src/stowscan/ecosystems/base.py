@@ -70,6 +70,7 @@ def read_text_capped(path: Path, ctx: ScanContext) -> str | None:
             f"skipped {rel(path, ctx)}: path resolves outside the scan root "
             "(symlink or traversal) — refusing to read"
         )
+        ctx.unread.add(rel(path, ctx))
         ctx.gaps.append(f"{rel(path, ctx)} points outside the project and was not read")
         # A path escaping the root is a potential attack signal, not routine —
         # surface it at WARNING so `-v` and log aggregators catch it live.
@@ -85,6 +86,7 @@ def read_text_capped(path: Path, ctx: ScanContext) -> str | None:
                 f"skipped {rel(path, ctx)}: {size} bytes exceeds the "
                 f"{MAX_FILE_BYTES}-byte cap"
             )
+            ctx.unread.add(rel(path, ctx))
             ctx.gaps.append(f"{rel(path, ctx)} is too large and was not read")
             logger.debug("skipped oversized file %s (%d bytes)", rel(path, ctx), size)
             return None
@@ -94,6 +96,7 @@ def read_text_capped(path: Path, ctx: ScanContext) -> str | None:
         # Windows Defender refuses to open files it recognizes (ERROR_VIRUS_INFECTED).
         blocked = getattr(exc, "winerror", None) in (225, 226)
         why = " because your antivirus blocked it, which is a strong warning in itself" if blocked else ""
+        ctx.unread.add(rel(path, ctx))
         ctx.gaps.append(f"{rel(path, ctx)} could not be read{why}")
         logger.debug("unreadable file %s: %s", rel(path, ctx), exc.__class__.__name__)
         return None
@@ -111,10 +114,13 @@ def rel(path: Path, ctx: ScanContext) -> str:
         return path.as_posix()
 
 
-def malformed_finding(ctx: ScanContext, path: Path, detail: str) -> Finding:
+def malformed_finding(ctx: ScanContext, path: Path, detail: str, *, partly: bool = False) -> Finding:
     """A malformed manifest/lockfile is a LOW finding, not a crash: tampering
-    sometimes looks like corruption, and silent skips hide it."""
+    sometimes looks like corruption, and silent skips hide it. `partly` means
+    that the rest of the file was read."""
     file_path = rel(path, ctx)
+    if not partly:
+        ctx.unread.add(file_path)
     ctx.gaps.append(f"{file_path} did not fully parse")
     pkg = PackageRef(
         name=f"<manifest:{path.name}>",

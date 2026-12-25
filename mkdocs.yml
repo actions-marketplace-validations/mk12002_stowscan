@@ -7,7 +7,7 @@ site_url: https://mk12002.github.io/stowscan/
 repo_url: https://github.com/mk12002/stowscan
 repo_name: mk12002/stowscan
 edit_uri: edit/main/docs/
-copyright: Copyright 2026 Mohit Kumar and contributors, Apache-2.0
+copyright: Copyright &copy; 2026 Mohit Kumar · Apache-2.0
 
 docs_dir: docs
 
@@ -26,17 +26,21 @@ theme:
     logo: material/package-variant-closed
     repo: fontawesome/brands/github
   palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Follow system
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: teal
-      accent: teal
+      primary: indigo
+      accent: indigo
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: teal
-      accent: teal
+      primary: indigo
+      accent: indigo
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
@@ -45,11 +49,12 @@ theme:
     - navigation.tracking
     - navigation.sections
     - navigation.top
+    - toc.follow
     - content.code.copy
+    - content.code.annotate
     - content.action.edit
     - search.suggest
     - search.highlight
-    - toc.follow
 
 markdown_extensions:
   - admonition

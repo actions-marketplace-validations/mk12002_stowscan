@@ -4,7 +4,7 @@ emoji: 📦
 colorFrom: green
 colorTo: blue
 sdk: gradio
-sdk_version: 4.44.0
+sdk_version: 6.34.0
 app_file: app.py
 pinned: false
 license: apache-2.0
@@ -26,6 +26,9 @@ temporary directory and parsed **statically**, offline.
 
 - **Source & docs:** <https://github.com/mk12002/stowscan>
 - **Docs:** <https://github.com/mk12002/stowscan/tree/main/docs>
+
+> The public demo is the static page in [`../space`](../space), which is free to host. This Gradio version is for
+> running on your own machine.
 
 ## Deploying this Space
 

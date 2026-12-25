@@ -1,6 +1,6 @@
 name: release
 
-# Publishes `stowscan` to PyPI when a version tag is pushed (`git tag v0.2.0`).
+# Publishes `stowscan` to PyPI when a version tag is pushed (`git tag v0.3.0`).
 # Uses PyPI Trusted Publishing (OIDC) — no API token stored in the repo. This
 # requires a one-time setup on PyPI: add a trusted publisher for this repo,
 # workflow `release.yml`, environment `pypi`. Until then, tagging is harmless
@@ -41,6 +41,7 @@ jobs:
       - name: Check distribution metadata
         run: twine check dist/*
       - name: Sign where and how the files were built
+        id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
@@ -48,6 +49,15 @@ jobs:
         with:
           name: distributions
           path: dist/*
+      # Attached to the GitHub release, so a download can be checked without asking GitHub.
+      - name: Keep the signed provenance for the release
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: mkdir -p provenance && cp "$BUNDLE" "provenance/stowscan-$GITHUB_REF_NAME.intoto.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: provenance
+          path: provenance/
 
   publish:
     needs: build
@@ -73,7 +83,11 @@ jobs:
         with:
           name: distributions
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: provenance
+          path: provenance
       - name: Create GitHub Release
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* provenance/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

@@ -14,8 +14,10 @@ import re
 import tomllib
 import warnings
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from stowscan.core.corpus import normalize_name
 from stowscan.core.models import (
@@ -23,6 +25,7 @@ from stowscan.core.models import (
     Evidence,
     Finding,
     InstallScript,
+    LockedFile,
     LockedPackage,
     PackageIndex,
     PackageRef,
@@ -88,6 +91,7 @@ class PypiEcosystem(Ecosystem):
 
     def __init__(self) -> None:
         self._setup_py_paths: list[Path] = []
+        self._build_code: list[tuple[Path, str, Path]] = []  # (file, why it runs, pyproject.toml)
         self._requirements_seen: set[Path] = set()
 
     # -- discovery ----------------------------------------------------------
@@ -214,6 +218,7 @@ class PypiEcosystem(Ecosystem):
         normal = {d.normalized for d in ctx.declared if d.declared_in == manifest}
         before = len(ctx.declared)
         self._declare_strings(ctx, manifest, _table(data, "build-system").get("requires"))
+        self._queue_build_code(path, data, ctx)
         folder = manifest.rpartition("/")[0]
         ctx.unlocked |= {(folder, d.normalized) for d in ctx.declared[before:] if d.normalized not in normal}
 
@@ -237,6 +242,43 @@ class PypiEcosystem(Ecosystem):
                 self._declare(ctx, manifest, str(name), url=url)
         for group in _table(data, "tool", "pdm", "dev-dependencies").values():
             self._declare_strings(ctx, manifest, group)
+
+    def _queue_build_code(self, path: Path, data: dict[str, Any], ctx: ScanContext) -> None:
+        """Code inside the project that a build runs, the way setup.py is run:
+        a backend named with `backend-path`, and the hook files of Hatch, Poetry
+        and PDM."""
+        system = _table(data, "build-system")
+        backend = str(system.get("build-backend") or "")
+        named: list[tuple[str, str]] = []
+        folders = system.get("backend-path")
+        module = backend.partition(":")[0].replace(".", "/")
+        if isinstance(folders, list) and module:
+            for folder in folders[:_MAX_INCLUDES]:
+                if isinstance(folder, str):
+                    named += [(f"{folder}/{module}.py", "build backend"), (f"{folder}/{module}", "build backend")]
+        hatch = _table(data, "tool", "hatch", "build")
+        for table in (hatch, *_table(hatch, "targets").values()):
+            custom = _table(table, "hooks").get("custom")
+            if isinstance(custom, dict):
+                named.append((str(custom.get("path") or "hatch_build.py"), "Hatch build hook"))
+        poetry = _table(data, "tool", "poetry").get("build")
+        script = poetry.get("script") if isinstance(poetry, dict) else poetry
+        if isinstance(script, str):
+            named.append((script, "Poetry build script"))
+        pdm = _table(data, "tool", "pdm", "build")
+        if backend.startswith("pdm.") or pdm:
+            named.append((str(pdm.get("custom-hook") or "pdm_build.py"), "PDM build hook"))
+            setup = pdm.get("run-setup-script") or pdm.get("setup-script")
+            if isinstance(setup, str):
+                named.append((setup, "PDM build script"))
+        for name, origin in dict.fromkeys(named):
+            target = resolve_within_root(path.parent / name, ctx)
+            if target is None:
+                ctx.gaps.append(f"{rel(path, ctx)}: {origin} '{name}' is outside the project and was not read")
+            elif is_file(target):
+                self._build_code.append((target, origin, path))
+            elif is_file(target / "__init__.py"):
+                self._build_code += [(f, origin, path) for f in sorted(target.glob("*.py"))[:_MAX_INCLUDES]]
 
     def _parse_tool_tables(self, ctx: ScanContext, manifest: str, tables: Sequence[object]) -> None:
         """Poetry and Pipfile tables: name = "spec" or name = {version, git}."""
@@ -316,7 +358,12 @@ class PypiEcosystem(Ecosystem):
             name = str(pkg["name"])
             url, source = locator
             ctx.locked.append(
-                _locked(name, str(pkg.get("version", "")), lock, lines.get(name, 0), url, source, _hash(pkg))
+                replace(
+                    _locked(
+                        name, str(pkg.get("version", "")), lock, lines.get(name, 0), url, source, _hash(pkg)
+                    ),
+                    files=_files(pkg),
+                )
             )
 
     def _parse_pipfile_lock(self, path: Path, ctx: ScanContext) -> None:
@@ -355,6 +402,31 @@ class PypiEcosystem(Ecosystem):
         for path in self._setup_py_paths:
             self._analyze_setup_py(path, ctx)
         self._setup_py_paths.clear()
+        for path, origin, project in self._build_code:
+            self._add_build_code(path, origin, project, ctx)
+        self._build_code.clear()
+
+    def _add_build_code(self, path: Path, origin: str, project: Path, ctx: ScanContext) -> None:
+        source = read_text_capped(path, ctx)
+        if source is None:
+            return
+        manifest = rel(project, ctx)
+        ref = PackageRef(f"<build:{manifest}>", f"<build:{manifest.lower()}>", "pypi", declared_in=manifest)
+        ctx.install_scripts.append(
+            InstallScript(
+                ecosystem="pypi",
+                package=ref,
+                file_path=rel(path, ctx),
+                source=source[:MAX_SCRIPT_BYTES],
+                language="python",
+                origin=origin,
+                full_size=len(source),
+            )
+        )
+        for folder, target in python_imports(source, path):
+            ctx.install_scripts.extend(
+                follow(f"python {target}", folder, ref, origin, rel(path, ctx), ctx, report_missing=False)
+            )
 
     def _analyze_setup_py(self, path: Path, ctx: ScanContext) -> None:
         source = read_text_capped(path, ctx)
@@ -516,6 +588,25 @@ def _locator(pkg: dict[str, Any]) -> tuple[str, str] | None:
     url = str(source.get("registry") or source.get("url") or pkg.get("index") or "")
     direct = source.get("type") == "url" or bool(source.get("url") and "type" not in source)
     return url, "url" if direct else ""
+
+
+def _files(pkg: dict[str, Any]) -> tuple[LockedFile, ...]:
+    """Every wheel and source archive the entry lists, with its address."""
+    artifacts = [pkg.get("sdist")]
+    for key in ("files", "wheels"):
+        listed = pkg.get(key)
+        artifacts += listed if isinstance(listed, list) else []
+    found = []
+    for artifact in artifacts:
+        if not isinstance(artifact, dict):
+            continue
+        url = str(artifact.get("url") or "")
+        name = str(artifact.get("file") or artifact.get("name") or artifact.get("filename") or "")
+        name = unquote(url.partition("#")[0].partition("?")[0].rpartition("/")[2]) if url else name
+        if name:
+            hashed = bool(artifact.get("hash") or artifact.get("hashes") or "#sha256=" in url)
+            found.append(LockedFile(name, url, hashed))
+    return tuple(found)
 
 
 def _hash(pkg: dict[str, Any]) -> str:

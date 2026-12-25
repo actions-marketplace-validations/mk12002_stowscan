@@ -1,13 +1,58 @@
 # Changelog
 
-All notable changes to Stowscan are documented here.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to Stowscan are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-20
+## [0.3.0] — 2026-12-26
+
+### Changed
+
+- **A project whose files could not be read no longer scores 99/100.** If nothing was readable, the
+  result is *not analyzed* and coverage is `none`. An unreadable `.mcp.json`, agent settings file,
+  `tasks.json` or `devcontainer.json` now counts as a gap; before, it passed without a word.
+- A mistyped command such as `stowscan chekc npm x` gets a suggestion.
+
+### Added
+
+- **Python lockfile swaps.** R4-MISMATCH now covers `uv.lock`, `poetry.lock`, `pdm.lock` and `pylock.toml`: an
+  entry whose file belongs to another package or version is P0. In 0.2.0 this check was for npm only, and the
+  documentation did not say so. R4-HASH reports a listed file without a hash, and R4-REGISTRY looks at the
+  address of each file, not only at the registry the entry names.
+- **Python build backends inside the project.** A file named with `backend-path` in `pyproject.toml`, and the build
+  hooks of Hatch, Poetry and PDM, run during a build exactly like `setup.py`. They are now read like it; before,
+  a backend that ran `curl ... | sh` scored 100.
+- **Words split with `+`**, such as `'cu' + 'rl'`, are put together before the patterns are tried.
+- **CycloneDX.** `--format cyclonedx` writes the packages a scan saw as a CycloneDX 1.6 inventory.
+- **Rust procedural macros** are read like `build.rs`, because the compiler runs them.
+- **npm 12 settings.** R9 reports `dangerously-allow-all-scripts` and `min-release-age=0`.
+- **Who may run install scripts.** A scan lists the packages that npm `allowScripts`, pnpm
+  `onlyBuiltDependencies` or `allowBuilds`, or Bun `trustedDependencies` approve. `stowscan diff`
+  reports a new or widened approval as D-ALLOW.
+- A GitLab CI job in the [CI guide](docs/guide/ci.md).
+- A browser demo (`space/`) that runs the released package on the visitor's own machine. Nothing is uploaded.
+- The GitHub release now carries the signed build provenance as a file.
+- `server.json` and the name line in the README, so the MCP registry can list `stowscan mcp`.
+
+### Fixed
+
+- Names with Cyrillic, Greek, accented or full-width letters are compared with the Latin name they imitate.
+  The documentation claimed that NFKC did this; it does not, and a full-width copy of a known name even
+  passed as the real one.
+
+### Accessibility
+
+- The HTML report has readable contrast throughout, a dark mode, a print layout, table headers for
+  screen readers and scrolling by keyboard.
+
+### Security
+
+- The container base image is pinned by digest.
+- The web demo needs Gradio 6.34 or newer. The old minimum allowed versions with known vulnerabilities.
+
+## [0.2.0] — 2026-12-20
 
 ### Breaking
 - **Stowaway is now Stowscan.** The old name was taken on PyPI, npm and crates.io and
@@ -102,7 +147,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tools/build_data.py`.
 - The code moved to a `src/` layout.
 
-## 0.1.0 - 2026-08-07
+## [0.1.0] — 2026-08-07
 
 Initial public release. Offline software supply-chain integrity scanner for
 **npm, PyPI, Go, and Cargo** — catches the attacks that have no CVE.
@@ -133,5 +178,6 @@ Initial public release. Offline software supply-chain integrity scanner for
   and decode-amplification are mitigated.
 - **Zero runtime dependencies** — standard library only, by design.
 
-[Unreleased]: https://github.com/mk12002/stowscan/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mk12002/stowscan/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/mk12002/stowscan/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/mk12002/stowscan/releases/tag/v0.2.0

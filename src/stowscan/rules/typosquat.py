@@ -21,6 +21,7 @@ from collections.abc import Iterator
 
 from stowscan.core.corpus import (
     Corpus,
+    latin_lookalike,
     normalize_name,
     strip_npm_scope,
     substitution_kind,
@@ -82,6 +83,9 @@ _STRONG = ("keyboard", "homoglyph", "transposition", "delimiter", "scope-strip")
 def closest(name: str, ecosystem: str, corpus: Corpus) -> tuple[str, str] | None:
     """The popular package `name` most resembles, as (package, kind)."""
     query = normalize_name(name, ecosystem)
+    imitated = latin_lookalike(name)
+    if imitated and corpus.is_known(imitated, ecosystem):
+        return imitated, "homoglyph"
     if (
         len(query) < _MIN_LENGTH
         or corpus.is_known(name, ecosystem)

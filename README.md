@@ -1,6 +1,21 @@
 # Stowscan
 
+<!-- mcp-name: io.github.mk12002/stowscan -->
+
 **Is this repository safe to open, install and build?**
+
+[![PyPI](https://img.shields.io/pypi/v/stowscan)](https://pypi.org/project/stowscan/)
+[![CI](https://github.com/mk12002/stowscan/actions/workflows/ci.yml/badge.svg)](https://github.com/mk12002/stowscan/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/mk12002/stowscan/badge)](https://scorecard.dev/viewer/?uri=github.com/mk12002/stowscan)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/mk12002/stowscan/blob/main/LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25449494.svg)](https://doi.org/10.5281/zenodo.25449494)
+![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
+
+**[Documentation](https://mk12002.github.io/stowscan/)** ·
+**[Evidence](https://github.com/mk12002/stowscan/blob/main/docs/EVIDENCE.md)** ·
+[Use it in CI](#use-it-in-ci) ·
+[Security](https://github.com/mk12002/stowscan/blob/main/SECURITY.md)
 
 Stowscan scans a project for supply-chain attacks that have no CVE: known-malicious
 packages, typosquats, dependency confusion, malicious install scripts, tampered
@@ -15,17 +30,6 @@ Among 737 popular clean packages it raised 7 such alarms.
 
 **Then pointed at 6,687 newly published packages.** It gave one the top alarm, P0. That
 one was real malware, [nine hours old](https://github.com/mk12002/stowscan/blob/main/docs/EVIDENCE.md#newly-published-packages).
-
-<p>
-  <a href="https://github.com/mk12002/stowscan/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mk12002/stowscan/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://pypi.org/project/stowscan/"><img alt="PyPI" src="https://img.shields.io/pypi/v/stowscan"></a>
-  <a href="https://doi.org/10.5281/zenodo.25449494"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.25449494.svg"></a>
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
-  <img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
-  <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20deps-0-brightgreen">
-  <a href="https://scorecard.dev/viewer/?uri=github.com/mk12002/stowscan"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/mk12002/stowscan/badge"></a>
-  <img alt="Network during a scan: none" src="https://img.shields.io/badge/network%20during%20scan-none-brightgreen">
-</p>
 
 ![Four real runs: the Nx attack of August 2025, a swapped lockfile URL, a folder that runs code when opened, and misspelled package names](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/demo.svg)
 
@@ -46,7 +50,7 @@ pip install stowscan
 Or run it without installing anything: `uvx stowscan`. The newest code, before a release:
 `pip install git+https://github.com/mk12002/stowscan`.
 
-## Use it
+## Quickstart
 
 ```sh
 stowscan                              # scan this folder
@@ -70,7 +74,7 @@ miss it:
 
 ![Scan of a hostile folder: two files start a script without asking, both P0](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/demo-open.svg)
 
-### In pull requests
+### Use it in CI
 
 ```yaml
 on: pull_request
@@ -82,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: mk12002/stowscan@v0.2.0
+      - uses: mk12002/stowscan@v0.3.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
           fail-on: P1
@@ -173,7 +177,7 @@ The same options work for `scan` and `diff`.
 
 | Option | Effect |
 |---|---|
-| `--format LIST` | Any of `text` (default), `json`, `html`, `sarif`, `markdown`, or `all` |
+| `--format LIST` | Any of `text` (default), `json`, `html`, `sarif`, `markdown`, `cyclonedx`, or `all` |
 | `--out DIR` | Where files go (default `./stowscan-report`); `-` prints one format |
 | `--fail-on P0..P3` | Exit 1 at or above this priority |
 | `--require-complete` | Exit 1 if anything could not be read |
@@ -219,24 +223,6 @@ nothing at install are harder: over all samples the three rows are 81%, 57% and 
 
 No other scanner was run on the same files, so this is not a ranking.
 
-## Limits
-
-- A clean scan is evidence, not proof. Determined obfuscation can get past static
-  checks.
-- It cannot see registry facts such as package age, new maintainers or download
-  counts, because those need the network.
-- It does not look for CVEs. Use it next to `npm audit`, `pip-audit` or
-  OSV-Scanner.
-- It reads code that runs at install, when Python starts, or when a package is first
-  imported, not every file of a package.
-- Install scripts are read only from `node_modules`. To check dependencies before
-  they run, use `npm ci --ignore-scripts`, then `stowscan scan`.
-- RubyGems, Maven, Gradle, NuGet, Composer and others are detected and listed as
-  not covered.
-
-See [how it compares](https://github.com/mk12002/stowscan/blob/main/docs/COMPARISON.md) with GuardDog, OSV-Scanner, zizmor and
-others, including when to prefer them.
-
 ## Use it from Python
 
 ```python
@@ -250,6 +236,35 @@ for f in report.findings:
 ```
 
 More in [`examples/`](https://github.com/mk12002/stowscan/tree/main/examples).
+
+## Limitations
+
+- A clean scan is evidence, not proof. Determined obfuscation can get past static
+  checks.
+- It cannot see registry facts such as package age, new maintainers or download
+  counts, because those need the network.
+- It does not look for CVEs. Use it next to `npm audit`, `pip-audit` or
+  OSV-Scanner.
+- It reads code that runs at install, during a build, when Python starts, or when a package is first
+  imported, not every file of a package.
+- It does not read code that runs because you start a tool yourself: a `Makefile`, `conftest.py`, test files
+  or `npm run` scripts that no hook calls. Read those before you run `make` or `pytest` in a project you do not
+  trust.
+- Words split with `+` are put together, but text built from character arrays, variables or a cipher is not.
+- Install scripts are read only from `node_modules`. To check dependencies before
+  they run, use `npm ci --ignore-scripts`, then `stowscan scan`.
+- RubyGems, Maven, Gradle, NuGet, Composer and others are detected and listed as
+  not covered.
+
+See [how it compares](https://github.com/mk12002/stowscan/blob/main/docs/COMPARISON.md) with GuardDog, OSV-Scanner, zizmor and
+others, including when to prefer them.
+
+## Security
+
+Report a vulnerability in Stowscan privately through
+[GitHub's private reporting](https://github.com/mk12002/stowscan/security/advisories/new), never in a public issue.
+The policy is in [SECURITY.md](https://github.com/mk12002/stowscan/blob/main/SECURITY.md).
+What Stowscan promises about its own safety is in the [threat model](https://github.com/mk12002/stowscan/blob/main/docs/THREAT_MODEL.md).
 
 ## Documentation
 
@@ -271,6 +286,28 @@ and [a test](https://github.com/mk12002/stowscan/blob/main/tests/test_inertness_
 2. Reading the install scripts of Python packages from an existing environment.
 3. RubyGems, Maven and NuGet.
 
+## Contributing
+
+The most useful thing you can send is a package that Stowscan got wrong: an
+[issue](https://github.com/mk12002/stowscan/issues/new/choose) is enough. [CONTRIBUTING.md](https://github.com/mk12002/stowscan/blob/main/docs/CONTRIBUTING.md) shows how to add an
+ecosystem or a rule.
+
+## Citation
+
+If you use Stowscan in research or tooling, please cite it. GitHub's **Cite this repository** button
+reads [CITATION.cff](https://github.com/mk12002/stowscan/blob/main/CITATION.cff). This DOI always resolves to the latest version:
+
+```bibtex
+@software{kumar_stowscan,
+  author    = {Kumar, Mohit},
+  title     = {Stowscan: an offline software supply-chain integrity scanner},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25449494},
+  url       = {https://github.com/mk12002/stowscan}
+}
+```
+
 <!-- toolbox:start -->
 ## More tools from the same author
 
@@ -281,15 +318,16 @@ a GitHub Action, and the Apache-2.0 license.
 | Tool | The question it answers | Install |
 |---|---|---|
 | [Hornwork](https://github.com/mk12002/Hornwork) | Is this AI agent setup (MCP servers, models, skills, hooks, `CLAUDE.md`) safe to run? | `pip install hornwork` |
+| [Pipeward](https://github.com/mk12002/pipeward) | Can a pull request take over my CI/CD pipeline and its secrets? | `pip install pipeward` |
 | [Permtrail](https://github.com/mk12002/permtrail) | Who in my Kubernetes cluster can become cluster-admin, and how? | `pip install permtrail` |
+| [pqsift](https://github.com/mk12002/pqsift) | Which cryptography will quantum computers break, and what do I fix first? | `pip install pqsift` |
 <!-- toolbox:end -->
 
-## Author
+## Author and license
 
-Created and maintained by [Mohit Kumar](https://github.com/mk12002) (ORCID [0009-0001-6632-4193](https://orcid.org/0009-0001-6632-4193)).
+Created and maintained by [Mohit Kumar](https://github.com/mk12002)
+(ORCID [0009-0001-6632-4193](https://orcid.org/0009-0001-6632-4193)).
 
-## License
-
-Copyright 2026 Mohit Kumar and contributors. Apache-2.0, see [LICENSE](https://github.com/mk12002/stowscan/blob/main/LICENSE). The bundled package lists come from other
-projects and one is under CC BY-SA 4.0; see [NOTICE](https://github.com/mk12002/stowscan/blob/main/NOTICE). To cite Stowscan, use
-[CITATION.cff](https://github.com/mk12002/stowscan/blob/main/CITATION.cff).
+Licensed under [Apache-2.0](https://github.com/mk12002/stowscan/blob/main/LICENSE). If you redistribute it, keep the [LICENSE](https://github.com/mk12002/stowscan/blob/main/LICENSE) and
+[NOTICE](https://github.com/mk12002/stowscan/blob/main/NOTICE) files. The bundled
+package lists come from other projects and one is under CC BY-SA 4.0; NOTICE has the details.

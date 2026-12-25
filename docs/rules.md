@@ -44,8 +44,8 @@
 | Rule | Finds | When it is wrong |
 |---|---|---|
 | **R4-DRIFT** Manifest/lockfile drift | Direct dependencies missing from the lockfile beside their manifest, or locked versions incompatible with the declared range (conservative major-version check). | Workspace tooling and intentional overrides cause benign drift; treat as a review prompt. |
-| **R4-HASH** Integrity hash issues | Missing integrity fields where the lockfile format supports them, or algorithm downgrades (sha1 where sha512 is standard). | Old lockfiles predate sha512 defaults; regenerate rather than panic. |
-| **R4-MISMATCH** Swapped package | A lockfile entry downloads a different package or version than the one it claims to be. This is how a lockfile-only pull request injects code. | Rare. Aliases are recognized and excluded; some private registries use unusual URLs. |
+| **R4-HASH** Integrity hash issues | Missing integrity fields where the lockfile format supports them (npm, Cargo, uv, Poetry, PDM, pylock.toml), or algorithm downgrades (sha1 where sha512 is standard). | Old lockfiles predate sha512 defaults; regenerate rather than panic. |
+| **R4-MISMATCH** Swapped package | A lockfile entry downloads a different package or version than the one it claims to be. This is how a lockfile-only pull request injects code. Checked for npm-family lockfiles and for uv, Poetry, PDM and pylock.toml. | Rare. Aliases are recognized and excluded; some private registries use unusual URLs. |
 | **R4-REGISTRY** Registry URL anomalies | Resolved URLs pointing at non-standard registries, http:// where https:// is standard, or IP-literal registry hosts. A registry most of the lockfile uses is reported once, as a mirror. | Private mirrors are common. Name yours with --trusted-registry HOST to silence this. |
 | **R4-SOURCE** Non-registry source | A dependency installs from a git repository or a plain URL instead of a registry, so it has no published, immutable version. | Often deliberate for forks. Pinning a full commit hash makes it reproducible and lowers the priority. |
 
@@ -85,7 +85,7 @@
 
 | Rule | Finds | When it is wrong |
 |---|---|---|
-| **R9-POLICY** Weakened install policy | Package-manager settings that allow all build scripts, skip TLS or checksum verification, use a plaintext registry, or turn off release-age and git-dependency protections. | Some are deliberate trade-offs. Each finding names the setting. |
+| **R9-POLICY** Weakened install policy | Package-manager settings that allow all install or build scripts, skip TLS or checksum verification, use a plaintext registry, or turn off release-age and git-dependency protections. | Some are deliberate trade-offs. Each finding names the setting. |
 | **R9-TOKEN** Committed registry token | A registry auth token is written into a committed configuration file. | Placeholders such as ${NPM_TOKEN} are recognized and ignored. |
 
 ## D: Change checks (`stowscan diff` only) { #d }
@@ -94,4 +94,5 @@
 |---|---|---|
 | **D-HASH** Contents changed, version did not | A locked package kept its version but its integrity hash is different. Registries do not allow that; a tampered lockfile does. | Switching registries can rebuild archives. Reported by `stowscan diff` only. |
 | **D-SCRIPT** New install script | A package that did not run code at install now does, or a newly added one does. Worms spread by publishing a patch release with an added preinstall hook. | Native packages gain install scripts legitimately. Needs a lockfile that records them (npm, and pnpm before version 9). |
+| **D-ALLOW** Install script newly allowed | The change lets one more dependency run its install script (npm allowScripts, pnpm onlyBuiltDependencies or allowBuilds, Bun trustedDependencies), or allows any version where it named some. | Native packages need this. Read the script once, and name the exact version you read. |
 | **D-SOURCE** Download location moved | An existing package now downloads from a different host. | Expected once, when a team adopts a mirror. |

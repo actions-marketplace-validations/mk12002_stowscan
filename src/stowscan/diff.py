@@ -19,7 +19,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 
-from stowscan.core.corpus import Corpus
+from stowscan.core.corpus import Corpus, normalize_name
 from stowscan.core.engine import _is_interesting, collect, discover, is_ignored, scan
 from stowscan.core.intel import Intel
 from stowscan.core.models import (
@@ -30,6 +30,7 @@ from stowscan.core.models import (
     PackageChange,
     PackageRef,
     Report,
+    ScriptApproval,
     Severity,
     url_host,
 )
@@ -47,6 +48,12 @@ CATALOG = [
         "name": "New install script",
         "description": "A package that did not run code at install now does, or a newly added one does. Worms spread by publishing a patch release with an added preinstall hook.",
         "fp_note": "Native packages gain install scripts legitimately. Needs a lockfile that records them (npm, and pnpm before version 9).",
+    },
+    {
+        "id": "D-ALLOW",
+        "name": "Install script newly allowed",
+        "description": "The change lets one more dependency run its install script (npm allowScripts, pnpm onlyBuiltDependencies or allowBuilds, Bun trustedDependencies), or allows any version where it named some.",
+        "fp_note": "Native packages need this. Read the script once, and name the exact version you read.",
     },
     {
         "id": "D-SOURCE",
@@ -157,12 +164,16 @@ def export_commit(root: Path, ref: str, target: Path) -> None:
 Locked = dict[tuple[str, str], list[LockedPackage]]
 
 
-def _locked(root: Path, ecosystems: list[str], exclude: tuple[str, ...]) -> Locked:
+def _state(
+    root: Path, ecosystems: list[str], exclude: tuple[str, ...]
+) -> tuple[Locked, list[ScriptApproval]]:
     packages: Locked = defaultdict(list)
+    approvals: list[ScriptApproval] = []
     for ctx in collect(root, discover(root, exclude), ecosystems, scan_installed=False):
         for lp in ctx.locked:
             packages[(ctx.ecosystem, lp.ref.normalized)].append(lp)
-    return packages
+        approvals += ctx.approvals
+    return packages, approvals
 
 
 def _host(lp: LockedPackage) -> str:
@@ -225,6 +236,32 @@ def _odd_changes(old: Locked, new: Locked) -> Iterator[Finding]:
                 )  # fmt: skip
 
 
+def _new_approvals(
+    old: list[ScriptApproval], new: list[ScriptApproval], already: set[str]
+) -> Iterator[Finding]:
+    """`already` names packages whose new script another finding reports."""
+    before: dict[str, set[str]] = defaultdict(set)
+    for approval in old:
+        before[approval.name].add(approval.version)
+    reported: set[str] = set()
+    for a in sorted(new, key=lambda a: (a.name, a.version, a.path)):
+        known = before.get(a.name)
+        widened = bool(known) and not a.version and "" not in (known or set())
+        if a.name in reported or (known and not widened):
+            continue
+        reported.add(a.name)
+        yield Finding(
+            rule_id="D-ALLOW",
+            package=PackageRef(a.name, normalize_name(a.name, "npm"), "npm", a.version, a.path),
+            evidence=Evidence(a.path, a.line, f"{a.name} {a.version or '(any version)'}"),
+            confidence=Confidence.HIGH,
+            severity=Severity.LOW if a.name in already else Severity.MEDIUM,
+            message=f"'{a.name}' may now run its install script"
+            + (" in any version, where only some were allowed before" if widened else ""),
+            remediation="Read the script, then allow only the exact version you read.",
+        )
+
+
 def _changes(old: Locked, new: Locked) -> Iterator[PackageChange]:
     for key in sorted(old.keys() | new.keys()):
         ecosystem, _ = key
@@ -260,9 +297,13 @@ def compare(
     accepted = {f.fingerprint() for f in run(old_root).findings}
     report = run(new_root)
     report.findings = [f for f in report.findings if f.fingerprint() not in accepted]
-    old, new = _locked(old_root, selected, exclude), _locked(new_root, selected, exclude)
+    (old, allowed), (new, allows) = (_state(r, selected, exclude) for r in (old_root, new_root))
     if old:  # with no earlier lockfile, everything would count as new
         report.findings += [f for f in _odd_changes(old, new) if not is_ignored(f.rule_id, ignore_rules)]
+    scripted = {f.package.name for f in report.findings if f.rule_id == "D-SCRIPT"}
+    report.findings += [
+        f for f in _new_approvals(allowed, allows, scripted) if not is_ignored(f.rule_id, ignore_rules)
+    ]
     report.changes = list(_changes(old, new))
     report.warnings += _unknown_additions(old, new, corpus)
     apply_risk_model(report)

@@ -12,8 +12,8 @@ Stowscan is pre-1.0. Security fixes land on `main` and in the next release.
 
 | Version | Supported |
 |---|---|
-| `0.2.x` | ✅ |
-| `< 0.2` | ❌ |
+| `0.3.x` | ✅ |
+| `< 0.3` | ❌ |
 
 ## Reporting a vulnerability
 

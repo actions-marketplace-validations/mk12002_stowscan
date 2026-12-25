@@ -2,5 +2,5 @@
 #
 # Gradio is a DEMO-ONLY dependency — the Stowscan package itself has zero runtime
 # dependencies. Raise the version below with each release.
-gradio>=4.44
-stowscan==0.2.0
+gradio>=6.34
+stowscan==0.3.0
