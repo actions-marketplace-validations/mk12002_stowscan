@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: mk12002/stowscan@v0.2.0
+      - uses: mk12002/stowscan@v0.3.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
           fail-on: P1
@@ -58,7 +58,7 @@ permissions:
   security-events: write
 steps:
   - uses: actions/checkout@v7
-  - uses: mk12002/stowscan@v0.2.0
+  - uses: mk12002/stowscan@v0.3.0
     id: stowscan
     with:
       fail-on: ""
@@ -72,15 +72,42 @@ steps:
 ```yaml
 repos:
   - repo: https://github.com/mk12002/stowscan
-    rev: v0.2.0
+    rev: v0.3.0
     hooks:
       - id: stowscan
 ```
 
+## GitLab CI
+
+```yaml
+stowscan:
+  image: python:3.12-slim
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git >/dev/null
+    - pip install --quiet stowscan==0.3.0
+  script:
+    - |
+      if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
+        stowscan diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --fail-on P1 --format all --out stowscan-report
+      else
+        stowscan scan --fail-on P1 --format all --out stowscan-report
+      fi
+  artifacts:
+    when: always
+    paths: [stowscan-report/]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+```
+
+On a merge request this checks only what the change introduces.
+
 ## Any other CI
 
 ```sh
-pip install stowscan==0.2.0
+pip install stowscan==0.3.0
 git fetch origin main
 stowscan diff origin/main --fail-on P1 --format text,sarif,markdown --out reports
 ```

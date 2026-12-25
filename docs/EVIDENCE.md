@@ -1,8 +1,10 @@
 # Evidence
 
 What Stowscan claims, how each claim was tested, and where the tests fall short.
-Everything here was run on version 0.2.0 in December 2026. The pictures are drawn from
-real command output by `tools/build_screenshots.py`, with long lines shortened.
+The scans of real malicious packages and of popular projects were run on version 0.2.0 in
+December 2026. The three pictures under "Attacks on a repository" were made again with 0.3.0.
+All pictures are drawn from real command output by `tools/build_screenshots.py`, with long
+lines shortened, and most show the version in the first line.
 
 | Claim | How it was tested | Result |
 |---|---|---|

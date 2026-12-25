@@ -27,12 +27,13 @@ The report has two parts: the locked packages that were added, removed or change
 and the findings the older state did not have. Problems that were already there are
 left out, so a project with old findings can adopt this without cleaning up first.
 
-Three checks exist only here:
+Four checks exist only here:
 
 | Rule | Meaning |
 |---|---|
 | `D-HASH` | A package kept its version but its contents changed. Registries do not allow that. |
 | `D-SCRIPT` | A package now runs code at install. Recent npm worms spread this way. |
+| `D-ALLOW` | The change lets one more package run its install script, or lets any version of it do so. |
 | `D-SOURCE` | A package now downloads from another host. |
 
 The older commit is read straight from git's object store into a temporary folder.

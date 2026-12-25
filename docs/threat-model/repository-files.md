@@ -43,6 +43,11 @@ certificate or checksum checks, use plain HTTP, or turn off release-age and
 git-dependency protections. It also reports committed tokens and never copies the
 token into the report.
 
+npm 12, pnpm 10 and Bun run a dependency's install script only if the project approves
+the package. A scan lists those approvals in a note, and `stowscan diff` reports new ones
+as D-ALLOW. An approval without a version covers every later release, a hijacked one
+included, so name the version you read.
+
 ## What it misses
 
 - Instructions to an agent written in plain, visible language. Judging intent is left

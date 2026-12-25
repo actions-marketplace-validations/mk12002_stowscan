@@ -24,8 +24,9 @@ combines:
 - **Damerau–Levenshtein distance 1–2**, length-scaled (a 1-edit difference means
   more on a short name than a long one).
 - **Keyboard adjacency** — substitutions between physically adjacent keys.
-- **Homoglyph / confusable folding** — Unicode look-alikes collapse under NFKC
-  normalization before comparison.
+- **Homoglyph / confusable folding** — `0` for `o`, `rn` for `m`, and Cyrillic, Greek or
+  accented letters that look like Latin ones. A name that turns into a well-known one this
+  way is reported however many letters were replaced.
 - **Transpositions** — swapped adjacent characters.
 - **Structural transforms** — the shapes that pure edit distance misses:
   prefix/suffix augmentation (`dateutil` → `python3-dateutil`), token reordering

@@ -15,7 +15,7 @@ import fnmatch
 import logging
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -120,6 +120,7 @@ _UNSUPPORTED = {
     ".pnp.cjs": "Yarn Plug'n'Play archives",
 }
 
+_MAX_NAMED = 10  # packages listed in a note before "and N more"
 MAX_FILES_WALKED = 200_000  # hard stop against pathological trees
 
 # Bounds on how much of a scanned .gitignore is consumed when honoring one.
@@ -249,6 +250,14 @@ def _in_test_folder(package: PackageRef) -> bool:
     return any(f in _TEST_FOLDERS or "fixture" in f for f in folders)
 
 
+def _inventory(ctx: ScanContext) -> list[PackageRef]:
+    """Packages with the exact version where one is known. A declared range is
+    no version, so it is dropped, and the entry too if something exact exists."""
+    exact = [*(lp.ref for lp in ctx.locked), *ctx.installed]
+    known = {ref.normalized for ref in exact}
+    return exact + [replace(ref, version="") for ref in ctx.declared if ref.normalized not in known]
+
+
 def is_ignored(rule_id: str, ignore_rules: tuple[str, ...]) -> bool:
     """'R4-HASH' names one rule and 'R4' its whole family."""
     return any(rule_id == r.upper() or rule_id.startswith(f"{r.upper()}-") for r in ignore_rules)
@@ -301,7 +310,12 @@ def scan(
     report.warnings.extend(intel.warnings)
     stats = {"declared": 0, "locked": 0, "installed": 0, "scripts": 0}
 
+    readable, seen, approvals = 0, 0, []
     for ctx in collect(root_path, found, selected, scan_installed):
+        paths = {*ctx.manifest_paths, *ctx.lockfile_paths}
+        seen += len(paths)
+        readable += len(paths - ctx.unread) + len(ctx.installed)
+        approvals += ctx.approvals
         report.ecosystems_scanned.append(ctx.ecosystem)
         report.warnings.extend(ctx.warnings)
         report.gaps.extend(ctx.gaps)
@@ -310,6 +324,7 @@ def scan(
         for rule in ALL_RULES:
             report.findings.extend(rule(ctx, corpus))
         report.findings.extend(malware.run(ctx, corpus, intel))
+        report.packages.extend(_inventory(ctx))
         stats["declared"] += len(ctx.declared)
         stats["locked"] += len(ctx.locked)
         stats["installed"] += len(ctx.installed)
@@ -320,6 +335,14 @@ def scan(
             len(ctx.manifest_paths),
             len(ctx.lockfile_paths),
             len(report.findings) - before,
+        )
+
+    report.nothing_read = seen > 0 and readable == 0
+    if approvals:
+        names = sorted({f"{a.name} ({a.version or 'any version'})" for a in approvals})
+        more = f" and {len(names) - _MAX_NAMED} more" if len(names) > _MAX_NAMED else ""
+        report.warnings.append(
+            f"{len(names)} package(s) may run install scripts: {', '.join(names[:_MAX_NAMED])}{more}"
         )
 
     if ignore_rules:

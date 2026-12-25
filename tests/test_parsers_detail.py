@@ -474,7 +474,7 @@ def test_unexpected_parser_error_becomes_a_finding(tmp_path, monkeypatch):
 
     monkeypatch.setattr(GoEcosystem, "parse_manifest", broken)
     r = scan_files(tmp_path, {"go.mod": "module x\n"})
-    assert rules(r) == {"R0"} and r.coverage == "partial"
+    assert rules(r) == {"R0"} and r.coverage == "none"  # the only file gave nothing
 
 
 def test_oversized_file_is_a_gap(tmp_path, monkeypatch):

@@ -5,7 +5,7 @@
   <circle cx="40" cy="17" r="6" fill="#f4bf50"/>
   <circle cx="60" cy="17" r="6" fill="#61c554"/>
   <text x="18" y="52" fill="#61c554" font-weight="bold" textLength="259" xml:space="preserve">$ stowscan diff main --fail-on P1</text>
-  <text x="18" y="71" fill="#c9d1dc" textLength="298" xml:space="preserve">stowscan 0.2.0  . (main..working tree)</text>
+  <text x="18" y="71" fill="#c9d1dc" textLength="298" xml:space="preserve">stowscan 0.3.0  . (main..working tree)</text>
   <text x="18" y="109" fill="#c9d1dc" textLength="385" xml:space="preserve">No package version was added, removed or changed.</text>
   <text x="18" y="147" fill="#ff7b72" font-weight="bold" textLength="165" xml:space="preserve"> P0 stop  lodash  npm</text>
   <text x="18" y="166" fill="#c9d1dc" textLength="644" xml:space="preserve">    R4-MISMATCH  the lockfile entry for &#x27;lodash&#x27; installs &#x27;lodash-utils-x&#x27; instead</text>

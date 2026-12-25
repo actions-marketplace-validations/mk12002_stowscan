@@ -15,6 +15,18 @@ still looks innocent.
 | **R4-REGISTRY** | Registry-URL anomalies | A resolved source that is plain `http`, an IP literal, or a non-standard host — a redirect away from the expected registry. A host that most packages use is reported once, as a probable mirror. |
 | **R4-SOURCE** | Git or URL source | No published, immutable version exists. Pinning a full commit hash lowers the risk. |
 
+Which formats each check covers:
+
+| Check | Lockfiles |
+|---|---|
+| R4-MISMATCH | npm, Yarn, pnpm and Bun by address; uv, Poetry, PDM and `pylock.toml` by file name and version |
+| R4-HASH | npm, `Cargo.lock`, and uv, Poetry, PDM and `pylock.toml` |
+| R4-REGISTRY, R4-SOURCE | every format that records an address. uv, PDM and `pylock.toml` name a registry and the address of each file; both are checked |
+| R4-DRIFT | every format, beside its manifest |
+
+`Cargo.lock`, `go.sum` and `Pipfile.lock` store no file address, so a swap shows there only as a
+changed hash, which `stowscan diff` reports.
+
 These are **structural** checks: they compare what the lockfile *claims* against
 what a well-formed, consistent lockfile *should* claim. No network is required —
 Stowscan isn't re-downloading packages to verify hashes; it's checking the

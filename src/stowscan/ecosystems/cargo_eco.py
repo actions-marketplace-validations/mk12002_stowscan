@@ -1,5 +1,6 @@
-"""Cargo ecosystem parser: Cargo.toml, Cargo.lock, and static analysis of
-build.rs — Cargo's install/build-time execution vector."""
+"""Cargo ecosystem parser: Cargo.toml, Cargo.lock, and static analysis of the
+two kinds of code that run while a crate compiles: build.rs and procedural
+macros."""
 
 from __future__ import annotations
 
@@ -13,12 +14,15 @@ from stowscan.ecosystems.base import (
     MAX_SCRIPT_BYTES,
     Ecosystem,
     first_lines,
+    is_file,
     malformed_finding,
     read_text_capped,
     rel,
+    resolve_within_root,
 )
 
 _DEP_SECTIONS = ("dependencies", "dev-dependencies", "build-dependencies")
+_MAX_MACRO_FILES = 60
 _NAME_RE = re.compile(r'^name = "([^"]+)"')
 
 
@@ -50,7 +54,7 @@ class CargoEcosystem(Ecosystem):
     manifest_names = ("Cargo.toml",)
 
     def __init__(self) -> None:
-        self._build_rs_paths: list[tuple[Path, PackageRef]] = []
+        self._compile_time: list[tuple[Path, PackageRef, str]] = []
 
     def discover(self, root: Path, files: list[Path]) -> list[Path]:
         return [f for f in files if f.name == "Cargo.toml"]
@@ -110,7 +114,27 @@ class CargoEcosystem(Ecosystem):
         except OSError:
             exists = False
         if exists:
-            self._build_rs_paths.append((build_path, own_ref))
+            self._compile_time.append((build_path, own_ref, "build.rs"))
+        library = data.get("lib")
+        if isinstance(library, dict) and (library.get("proc-macro") or library.get("proc_macro")):
+            self._queue_proc_macro(path.parent, str(library.get("path") or "src/lib.rs"), own_ref, ctx)
+
+    def _queue_proc_macro(self, crate: Path, entry: str, ref: PackageRef, ctx: ScanContext) -> None:
+        """The compiler loads a procedural macro and runs it on every build."""
+        entry_path = resolve_within_root(crate / entry, ctx)
+        if entry_path is None:
+            return
+        files = [entry_path] if is_file(entry_path) else []
+        try:
+            others = sorted(p for p in entry_path.parent.rglob("*.rs") if p != entry_path)
+        except OSError:
+            others = []
+        files += [p for p in others if is_file(p) and resolve_within_root(p, ctx) is not None]
+        if len(files) > _MAX_MACRO_FILES:
+            ctx.gaps.append(
+                f"procedural macro '{ref.name}' has {len(files)} files; read {_MAX_MACRO_FILES}"
+            )
+        self._compile_time += [(p, ref, "procedural macro") for p in files[:_MAX_MACRO_FILES]]
 
     def parse_lockfile(self, path: Path, ctx: ScanContext) -> None:
         text = read_text_capped(path, ctx)
@@ -152,7 +176,7 @@ class CargoEcosystem(Ecosystem):
                 )
 
     def iter_install_scripts(self, ctx: ScanContext) -> None:
-        for build_path, own_ref in self._build_rs_paths:
+        for build_path, own_ref, origin in self._compile_time:
             source = read_text_capped(build_path, ctx)
             if source is None:
                 continue
@@ -163,8 +187,8 @@ class CargoEcosystem(Ecosystem):
                     file_path=rel(build_path, ctx),
                     source=source[:MAX_SCRIPT_BYTES],
                     language="rust",
-                    origin="build.rs",
+                    origin=origin,
                     full_size=len(source),
                 )
             )
-        self._build_rs_paths.clear()
+        self._compile_time.clear()
