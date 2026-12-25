@@ -1,6 +1,6 @@
 # docker build -t stowscan .
 # docker run --rm --network none -v "$PWD:/src:ro" stowscan scan
-FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 # git is needed by `stowscan diff` only.
 RUN apk add --no-cache git \
     && git config --system --add safe.directory '*'
