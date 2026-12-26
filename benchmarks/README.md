@@ -8,6 +8,7 @@ Offline, standard-library scripts that print what the current build does.
 | [`run_accuracy.py`](run_accuracy.py) | **False alarms on names** | Runs the typosquat matcher on 12,000 popular names it has never seen (`data/`), and on mutated names. |
 | [`run_calibration.py`](run_calibration.py) | **False alarms on projects** | Scans real projects you point it at and lists findings. |
 | [`fetch_samples.py`](fetch_samples.py), [`run_detection.py`](run_detection.py) | **Real malware** | Downloads real malicious and clean packages, then scans them in a container without a network. |
+| [`run_updates.py`](run_updates.py) | **Hijacked updates** | Compares hijacked releases, and ordinary updates of popular packages, with the release before. Needs a network and reads the samples in memory only. |
 | [`show_sample.py`](show_sample.py) | **Real malware** | Runs the command line on one of those samples. |
 
 Results per package are in [`results/`](results/). The method, the numbers and the exact

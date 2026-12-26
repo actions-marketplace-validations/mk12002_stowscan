@@ -30,6 +30,9 @@ src/stowscan/
 ├── data/                 # popular names and malware names
 ├── archive.py            # unpack one package file safely and scan it
 ├── diff.py  check.py     # compare two states; judge one name
+├── compare.py            # what one release can do that another could not (U rules)
+├── abilities.py          # everything the code of one package can do
+├── fetch.py              # downloads named releases through update.py
 ├── mcp_server.py         # the same two abilities for coding agents
 ├── ai.py                 # --ai: the optional review; uses the network
 ├── update.py             # downloads malware data; uses the network
@@ -66,6 +69,21 @@ It does so **inside the `scan()` function**, not at module top level — which k
 `import stowscan.core.models` free of heavy transitive imports and keeps the
 truth-table tests fast and isolated. A controlled, localized exception, not a
 hole in the principle.
+
+## Comparing two releases
+
+`stowscan compare` and `diff --contents` ask another question: what can the new release do that the old one could not?
+
+```mermaid
+flowchart LR
+  OLD[Old release] --> A1[abilities.py]
+  NEW[New release] --> A2[abilities.py]
+  A1 --> C[compare.py: only what is new]
+  A2 --> C
+  C --> U[U findings] --> RISK[core/risk.py] --> OUT[report + exit code]
+```
+
+Releases given by name are downloaded by `fetch.py`, checked against the registry's hash, and never run.
 
 ## The one-pass pipeline
 

@@ -34,6 +34,7 @@ from stowscan.emitters import (
 
 if TYPE_CHECKING:
     from stowscan.ai import Client
+    from stowscan.compare import Origin
 
 _SCANNABLE = (*ECOSYSTEMS, "repo")
 _EMITTERS = {
@@ -189,6 +190,18 @@ def _build_parser() -> argparse.ArgumentParser:
     p_diff.add_argument("--head", default=None, metavar="REF", help="compare this commit, not the working tree")
     _add_scan_options(p_diff)
 
+    p_diff.add_argument(
+        "--contents",
+        action="store_true",
+        help="download both releases of every updated package and report what the new one can do "
+        "that the old one could not (uses the network)",
+    )
+
+    p_compare = sub.add_parser("compare", help="report what one release of a package can do that another could not")
+    p_compare.add_argument("old", help="package file or unpacked folder, or a release to download: npm:NAME@VERSION")
+    p_compare.add_argument("new", help="the same for the newer release; after a downloaded one, just its version")
+    _add_scan_options(p_compare)
+
     p_check = sub.add_parser("check", help="check package names before installing them")
     p_check.add_argument("ecosystem", choices=ECOSYSTEMS)
     p_check.add_argument("packages", nargs="+", metavar="PACKAGE", help="name, name@version or name==version")
@@ -343,7 +356,7 @@ def _diff(args: argparse.Namespace, root: Path, config: Config, corpus: Corpus) 
     from stowscan.diff import DiffError, diff_commits
 
     try:
-        return diff_commits(
+        report = diff_commits(
             root,
             args.base,
             args.head,
@@ -354,6 +367,11 @@ def _diff(args: argparse.Namespace, root: Path, config: Config, corpus: Corpus) 
         )
     except DiffError as exc:
         raise _UsageError(str(exc)) from exc
+    if args.contents:
+        from stowscan.fetch import read_updates
+
+        read_updates(report, corpus, ignore_rules=config.ignore_rules)
+    return report
 
 
 def _write(report: Report, args: argparse.Namespace) -> None:
@@ -365,8 +383,7 @@ def _write(report: Report, args: argparse.Namespace) -> None:
         if fmt == "text":
             continue
         out_dir = Path(args.out)
-        if out_dir.is_symlink() and args.out == _DEFAULT_OUT:
-            raise _UsageError(f"{out_dir} is a symbolic link; pass --out to say where reports go")
+        _refuse_planted_folder(out_dir, Path(report.target))
         out_dir.mkdir(parents=True, exist_ok=True)
         emit, filename = _EMITTERS[fmt]
         _replace_file(out_dir / filename, emit(report))
@@ -377,6 +394,17 @@ def _write(report: Report, args: argparse.Namespace) -> None:
     sys.stdout.write(text_emitter.emit(report, color=color, verbose=args.verbose > 0))
     for path in written:
         print(f"wrote {path}")
+
+
+def _refuse_planted_folder(out_dir: Path, target: Path) -> None:
+    """The scanned project can hold the report folder as a link to somewhere else."""
+    folder, root = Path(os.path.abspath(out_dir)), Path(os.path.abspath(target))
+    if out_dir.is_symlink() and str(out_dir) == str(Path(_DEFAULT_OUT)):
+        raise _UsageError(f"{out_dir} is a symbolic link; pass --out to say where reports go")
+    while folder != root and root in folder.parents:
+        if folder.is_symlink():
+            raise _UsageError(f"{folder} is a symbolic link inside the scanned project; choose another --out")
+        folder = folder.parent
 
 
 def _replace_file(path: Path, text: str) -> None:
@@ -409,6 +437,71 @@ def _gate(report: Report, config: Config, quiet: bool) -> int:
         sys.stdout.flush()  # keep the verdict after the report in CI logs
         print(f"FAIL: {'; '.join(failures)}", file=sys.stderr)
     return 1 if failures else 0
+
+
+def _cmd_compare(args: argparse.Namespace) -> int:
+    _configure_logging(args.verbose, args.quiet)
+    if args.out == "-" and len(args.format) != 1:
+        raise _UsageError("--out - needs exactly one --format")
+    if args.ai or args.ai_preview:
+        raise _UsageError("--ai does not work with compare")
+    config = _settings(args)
+    corpus = load_corpus(config.corpus or None, config.internal_prefixes, config.trusted_registries)
+    from stowscan.compare import compare_packages
+
+    with tempfile.TemporaryDirectory(prefix="stowscan-", ignore_cleanup_errors=True) as work:
+        old, new, origins, notes = _releases(args.old, args.new, Path(work))
+        try:
+            born = None
+            if origins:  # somebody named releases of a registry, so asking it is no surprise
+                from stowscan.fetch import first_published
+
+                born = first_published(corpus)
+            report = compare_packages(
+                old, new, corpus, origins=origins, first_published=born, ignore_rules=config.ignore_rules
+            )
+        except ArchiveError as exc:
+            raise _UsageError(str(exc)) from exc
+    report.target = f"{args.old} -> {args.new}"
+    report.warnings = sorted({*report.warnings, *notes})
+    if config.baseline:
+        apply_baseline(report, load_baseline(config.baseline))
+    _write(report, args)
+    return _gate(report, config, args.quiet)
+
+
+def _releases(old: str, new: str, work: Path) -> tuple[Path, Path, tuple[Origin, Origin] | None, list[str]]:
+    """The two packages on disk, downloaded if they are named as releases."""
+    for text in (old, new):
+        if Path(text).is_dir() or is_archive(Path(text)):
+            continue
+        break
+    else:
+        return Path(old), Path(new), None, []
+    from stowscan.fetch import fetch, parse_spec
+    from stowscan.update import UpdateError
+
+    paths, origins, notes = [], [], []
+    try:
+        first = parse_spec(old)
+        if first and not parse_spec(new) and not Path(new).exists():
+            new = f"{first[0]}:{first[1]}@{new}"
+        for number, text in enumerate((old, new)):
+            spec = parse_spec(text)
+            if spec is None:
+                if not (Path(text).is_dir() or is_archive(Path(text))):
+                    raise _UsageError(f"{text} is not a package file, a folder, or a release like npm:NAME@VERSION")
+                paths.append(Path(text))
+                continue
+            folder = work / str(number)
+            folder.mkdir()
+            release = fetch(*spec, folder)
+            paths.append(release.path)
+            origins.append(release.origin)
+            notes += [release.note] if release.note else []
+    except UpdateError as exc:
+        raise _UsageError(str(exc)) from exc
+    return paths[0], paths[1], (origins[0], origins[1]) if len(origins) == 2 else None, notes
 
 
 def _cmd_check(args: argparse.Namespace) -> int:
@@ -461,7 +554,7 @@ def _cmd_mcp() -> int:
     return serve()
 
 
-_COMMANDS = frozenset({"scan", "diff", "check", "update", "rules", "explain", "mcp", "version"})
+_COMMANDS = frozenset({"scan", "diff", "compare", "check", "update", "rules", "explain", "mcp", "version"})
 
 
 def _with_default_command(argv: list[str]) -> list[str]:
@@ -498,6 +591,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = {
         "scan": lambda: _cmd_scan(args),
         "diff": lambda: _cmd_scan(args),
+        "compare": lambda: _cmd_compare(args),
         "check": lambda: _cmd_check(args),
         "update": lambda: _cmd_update(args),
         "rules": _cmd_rules,

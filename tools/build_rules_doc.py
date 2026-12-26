@@ -26,6 +26,7 @@ FAMILIES = {
     "R8": "Workflow mistakes",
     "R9": "Install policy",
     "D": "Change checks (`stowscan diff` only)",
+    "U": "Update checks (`stowscan compare` and `diff --contents`)",
 }
 
 
@@ -39,6 +40,8 @@ def render() -> str:
         "",
     ]
     catalog = rule_catalog()
+    if missing := {entry["id"].split("-")[0] for entry in catalog} - set(FAMILIES):
+        raise SystemExit(f"add these rule families to FAMILIES: {sorted(missing)}")
     for family, title in FAMILIES.items():
         out += [f"## {family}: {title} {{ #{family.lower()} }}", ""]
         out += ["| Rule | Finds | When it is wrong |", "|---|---|---|"]

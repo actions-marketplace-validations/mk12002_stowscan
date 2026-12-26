@@ -14,6 +14,7 @@ no scanner. This document states Stowscan's own security stance.
   configuration, dev containers, GitHub workflows and package-manager settings.
 - A single package file (`.tgz`, `.whl`, `.crate`, `.zip`) given on the command line.
 - With `stowscan diff`, objects from the project's git history.
+- With `stowscan compare` and `diff --contents`, releases downloaded from npm, PyPI or crates.io.
 
 All of this is treated as **hostile input**.
 
@@ -43,6 +44,10 @@ request. The popularity corpus ships as static, versioned text files inside the
 package, and so does the list of known-malicious names. `tests/test_offline_guarantee.py`
 scans every fixture with sockets disabled. It also checks that only `update.py` and `ai.py`
 import networking, and that an ordinary scan loads neither.
+
+`compare` with a named release and `diff --contents` download packages through `update.py`. A name must match a strict
+pattern before it goes into an address, the file must come from the registry's own host over HTTPS, and its hash must match. Names
+with an internal prefix or from another registry are not sent.
 
 There are two exceptions, and both run only when you type them. `stowscan update` sends plain
 HTTPS requests to GitHub or Google Cloud Storage, with nothing about you or your

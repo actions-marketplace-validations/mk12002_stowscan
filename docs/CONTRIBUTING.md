@@ -56,7 +56,7 @@ Where the moving parts live:
 - **Files that act on their own** are collected in `src/stowscan/ecosystems/repo_eco.py`
   and judged in `src/stowscan/rules/repo.py`.
 - **Bundled data** is built by `tools/build_data.py`, which uses the network. Only
-  `src/stowscan/update.py` and `ai.py` may import networking inside the package; a test checks.
+  `src/stowscan/update.py` and `ai.py` may import networking inside the package; a test checks. `fetch.py` uses the first.
 
 ## Adding an ecosystem
 

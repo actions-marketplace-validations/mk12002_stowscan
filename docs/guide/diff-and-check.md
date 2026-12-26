@@ -43,7 +43,53 @@ In CI, make sure the base commit is present: `git fetch origin main`, or
 `fetch-depth: 0` in `actions/checkout`. The GitHub Action handles this itself.
 
 `diff` does not read `node_modules`, so it can say that a package gained an install
-script but not what the script does.
+script but not what the script does. Add `--contents` for that; see [below](#stowscan-compare).
+
+## `stowscan compare`
+
+```sh
+stowscan compare old-1.0.15.tgz new-1.0.16.tgz     # two files; offline
+stowscan compare npm:axios@1.13.0 1.13.1           # downloads both releases
+stowscan compare pypi:requests==2.31.0 2.32.0
+stowscan compare cargo:serde@1.0.200 1.0.210
+```
+
+A hijacked package keeps its name, its README and almost all of its code. What changes is small. `compare` reads
+**all** code of both releases, not only what runs at install, and reports what the new one can do that the old one
+could not:
+
+| Rule | The new release |
+|---|---|
+| `U-INSTALL` | runs code at install, or another command than before |
+| `U-HIDDEN` | hides code: decodes and runs text, was obfuscated, or stands far to the right behind hundreds of spaces |
+| `U-SECRET`, `U-TOKEN` | reads places with credentials, the whole environment, or one more secret variable |
+| `U-DROP`, `U-SHELL`, `U-STAY` | contacts a drop point, can take over the machine, or starts itself again after a restart |
+| `U-PUBLISH` | can publish packages, as worms do |
+| `U-MAIL`, `U-HOST` | names an e-mail recipient or a host that no file of the old release named |
+| `U-NET`, `U-RUN`, `U-CODE`, `U-WALLET`, `U-BINARY`, `U-MACHINE` | uses the network, other programs, `eval`, crypto wallets, compiled code or the machine's name for the first time |
+| `U-DEP` | needs a new package; more serious when hardly anybody else uses it |
+| `U-ORIGIN` | was published without the provenance the old one had, or by another account |
+
+New code at install together with hidden code, stolen secrets, a drop point or a remote shell is **P0**. Most updates give
+no finding at all.
+
+**Every updated package of a pull request:**
+
+```sh
+stowscan diff origin/main --contents
+```
+
+This downloads the old and the new release of up to 60 changed packages from npm, PyPI or crates.io, and scans packages that
+are new.
+
+**What it downloads, and what it sends.** Only a named release and `--contents` use the network. The registry sees the package
+name and version, nothing else. Packages with your `--internal-prefix`, or that the lockfile takes from another host, are
+never looked up; they are listed as not covered. Each file is checked against the registry's hash. Nothing is installed or run. That
+is safer than `pip download`, which can run a package's `setup.py`.
+
+**Limits.** Code is matched as text, not executed or followed. Code that is only fetched later stays invisible, and so
+does what compiled programs do. For PyPI one file is compared, a wheel if there is one; the note names it. An attacker who
+adds nothing new, for example by sending data to a host the package already used, is not seen.
 
 ## `stowscan check`
 

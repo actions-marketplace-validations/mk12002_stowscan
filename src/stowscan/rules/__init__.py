@@ -29,9 +29,9 @@ _PARSE_FAILURE = {
 
 def rule_catalog() -> list[dict[str, str]]:
     """Every rule id with description + false-positive note, for `rules list`."""
-    from stowscan import diff  # imports the engine, which imports this package
+    from stowscan import compare, diff  # imports the engine, which imports this package
 
     catalog: list[dict[str, str]] = [_PARSE_FAILURE]
-    for mod in (typosquat, confusion, behavior, lockfile, structure, malware, repo, diff):
+    for mod in (typosquat, confusion, behavior, lockfile, structure, malware, repo, diff, compare):
         catalog.extend(mod.CATALOG)
     return catalog

@@ -57,6 +57,7 @@ stowscan                              # scan this folder
 stowscan path/to/project              # scan another one
 stowscan some-package-1.0.0.tgz       # look inside a package before installing it
 stowscan diff origin/main             # only what this branch introduces
+stowscan compare npm:axios@1.13.0 1.13.1   # what the update can do that the old release could not
 stowscan check npm lodash expresz     # judge names before you install them
 stowscan explain R4-MISMATCH          # what a rule means, and when it is wrong
 stowscan update                       # fetch newer malware data (uses the network)
@@ -69,6 +70,15 @@ it. Wheels, `.tar.gz`, `.crate` and `.zip` files work too.
 miss it:
 
 ![stowscan diff reports P0: the entry for lodash installs another package](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/demo-diff.svg)
+
+**A patch release adds one line.** In September 2025 an e-mail package began to copy every message to its
+author. `compare` reads both releases and reports only what is new:
+
+![stowscan compare reports P1: the new release sends e-mail to an address the old one did not have](https://raw.githubusercontent.com/mk12002/stowscan/main/docs/images/demo-compare.svg)
+
+`stowscan diff origin/main --contents` does this for every package a pull request updates. Of 112 real hijacked npm
+releases that were not used to write the rules, it rated every one it could compare (104) P0 or P1. Of 331 ordinary
+updates it was 1 ([how it was measured](https://github.com/mk12002/stowscan/blob/main/docs/EVIDENCE.md#hijacked-updates)).
 
 **A folder runs code when you open it** in VS Code or a coding agent:
 
@@ -139,6 +149,7 @@ because malware can contain text written to fool it. Details are in
 | **R8** Workflow mistakes | The GitHub Actions errors behind real package compromises |
 | **R9** Install policy | Settings that switch off install protections, and committed registry tokens |
 | **D** Change checks | With `diff`: same version but new contents, a new install script, a moved download |
+| **U** Update checks | With `compare` or `diff --contents`: new addresses, e-mail recipients, install code, hidden code, secrets, programs or dependencies that the last release did not have |
 
 Full descriptions and known false positives are in the
 [rule reference](https://github.com/mk12002/stowscan/blob/main/docs/rules.md).
@@ -173,7 +184,7 @@ codes are 0 for passed, 1 for a tripped gate and 2 for a usage error.
 
 ## Options
 
-The same options work for `scan` and `diff`.
+The same options work for `scan`, `diff` and `compare`.
 
 | Option | Effect |
 |---|---|
@@ -194,7 +205,7 @@ The same options work for `scan` and `diff`.
 | `--quiet`, `-v` | Less or more output |
 
 `scan` also takes `--write-baseline FILE`, `--no-installed` and
-`--respect-gitignore`. `diff` takes `--head REF`. Details are in
+`--respect-gitignore`. `diff` takes `--head REF` and `--contents`. Details are in
 [Configuration](https://github.com/mk12002/stowscan/blob/main/docs/guide/configuration.md).
 
 ## How well does it work?

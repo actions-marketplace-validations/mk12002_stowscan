@@ -8,6 +8,7 @@ was benchmarked against another.
 |---|---|
 | Find known vulnerabilities (CVEs) | [OSV-Scanner](https://github.com/google/osv-scanner), `npm audit`, `pip-audit`, Dependabot |
 | Analyze the source of one package deeply, with registry metadata | [GuardDog](https://github.com/DataDog/guarddog) |
+| See what a new release of a package can do that the old one could not | Stowscan (`compare`), [malcontent](https://github.com/chainguard-dev/malcontent) (`diff`), [Socket](https://socket.dev) |
 | Audit GitHub Actions thoroughly | [zizmor](https://github.com/zizmorcore/zizmor) |
 | Block malicious packages at the moment of `npm install` | [Safe Chain](https://github.com/AikidoSec/safe-chain), [npq](https://github.com/lirantal/npq) |
 | Check a whole repository offline, including its lockfile, install scripts and auto-run files | Stowscan |
@@ -27,6 +28,21 @@ package age and maintainer changes, or for RubyGems and extensions.
 installs what it claims, what a pull request changes, which files run on opening,
 and which protections are switched off. Stowscan also needs no network, no
 dependencies and no Docker on Windows.
+
+GuardDog judges one version at a time. We found no command that compares two (December 2026).
+
+## Comparing two releases
+
+`stowscan compare` is not the first to do this.
+
+- **[malcontent](https://github.com/chainguard-dev/malcontent)** by Chainguard compares two files, archives or container images with
+  thousands of YARA rules and ranks what is new. **Prefer it** for compiled programs and container images, and for depth.
+- **[Socket](https://socket.dev)** is a hosted service. It reports new abilities of an update in pull requests, and knows a lot about
+  each package. **Prefer it** if a service may see your dependencies and you want its research team behind the result.
+- **[bumpdiff](https://socket.dev/npm/package/bumpdiff)** is a small npm tool for new abilities and hosts in npm updates.
+
+**Prefer Stowscan** when you want the exact address or recipient that is new, one tool for npm, PyPI and crates, the whole pull
+request in one command, or an offline comparison of two files.
 
 ## OSV-Scanner
 
@@ -60,8 +76,8 @@ Stowscan's R9 rules report a repository that turns them off.
 
 ## What it does not do
 
-- Look at registry metadata, or download packages. It can scan a package file that you
-  downloaded.
+- Look at registry metadata, or download packages, except where you ask for it (`compare` with a named release,
+  `diff --contents`).
 - Run code in a sandbox.
 - Follow data through a program. Semgrep-based tools are more precise here.
 - Claim to beat the tools above. Its [measured results](EVIDENCE.md#real-malware) cover

@@ -167,11 +167,21 @@ def follow(
     """Every file `command` would run from `base`, and what those import."""
     found: list[InstallScript] = []
     seen: set[Path] = set()
-    queue = [(base, target, language, 0, False) for target, language in _invoked_files(command)]
+    named: dict[str, str] = {}
+    for target, language in _invoked_files(command):
+        named.setdefault(target, language)
+    if len(named) > _MAX_QUEUE:
+        ctx.gaps.append(f"{source_file}: {origin} names over {_MAX_QUEUE} files; the rest was not read")
+    first = list(named.items())[:_MAX_QUEUE]
+    queue = [(base, target, language, 0, False) for target, language in first]
+    tried: set[tuple[Path, str]] = set()
     for folder, target, default, depth, imported in queue:  # grows while we iterate, bounded below
         if len(found) >= _MAX_FILES:
             ctx.gaps.append(f"{source_file}: {origin} runs over {_MAX_FILES} files; the rest was not read")
             break
+        if (folder, target) in tried:
+            continue
+        tried.add((folder, target))
         path, escaped = _resolve(folder, target, ctx)
         if path is None:
             if escaped and depth == 0:

@@ -1,8 +1,8 @@
 """`stowscan update`: download fresher malicious-package feeds.
 
-Besides the optional ai.py this is the only module that uses the network. It is imported
-only by the `update` command, sends nothing but plain GET requests, and no
-scan ever calls it (tests/test_offline_guarantee.py enforces both).
+This and the optional ai.py are the only modules that use the network; fetch.py downloads
+through this one. It is imported only by commands that say they download, sends nothing but
+plain GET requests, and no scan ever calls it (tests/test_offline_guarantee.py enforces both).
 """
 
 from __future__ import annotations
@@ -35,10 +35,11 @@ class UpdateError(RuntimeError):
     """A feed could not be refreshed. The previous copy is left in place."""
 
 
-def _download(url: str, target: Path) -> None:
+def _download(url: str, target: Path, limit: int | None = None) -> None:
+    limit = _MAX_DOWNLOAD if limit is None else limit
     if not url.startswith("https://"):
         raise UpdateError(f"refusing to fetch over an insecure connection: {url}")
-    request = urllib.request.Request(url, headers={"User-Agent": "stowscan-update"})
+    request = urllib.request.Request(url, headers={"User-Agent": "stowscan"})
     try:
         with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
             if not response.geturl().startswith("https://"):
@@ -47,7 +48,7 @@ def _download(url: str, target: Path) -> None:
             with target.open("wb") as out:
                 while block := response.read(1 << 20):
                     received += len(block)
-                    if received > _MAX_DOWNLOAD:
+                    if received > limit:
                         raise UpdateError(f"{url} is larger than expected")
                     out.write(block)
     except (OSError, http.client.HTTPException) as exc:

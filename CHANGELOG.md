@@ -17,6 +17,20 @@ All notable changes to Stowscan are documented here. The format is based on
 
 ### Added
 
+- **`stowscan compare OLD NEW`: what an update can do that the last release could not.** It reads all code of both releases and
+  reports new hosts, e-mail recipients, install scripts, hidden code, secrets, started programs and dependencies, and nothing
+  that was there before. Two files are compared offline; `npm:NAME@VERSION`, `pypi:` and `cargo:` releases are downloaded, checked against
+  the registry's hash, and never run. Of 112 hijacked npm releases, every one that could be compared (104) is rated P0 or P1;
+  of 331 ordinary updates, 1 ([evidence](docs/EVIDENCE.md#hijacked-updates)).
+- **`stowscan diff BASE --contents`** does the same for every package that a lockfile change updates, for example in a Dependabot
+  pull request. Names of private packages are not sent anywhere.
+- **A new dependency is judged by its age.** When `compare`/`diff` can reach the registry, an added dependency that
+  nobody widely uses and was first published in the last 30 days is HIGH (attackers publish, then pull in hours later);
+  one settled for 180 days or more is MEDIUM. Private-registry names are never sent.
+- **A bare public IP address that a program then contacts** is reported as a new host at HIGH, and a download followed
+  by starting a program within the same stretch of code (U-SHELL) — the usual shape of a hijacked release fetching its
+  second stage.
+- Text decoded from base64 straight into a shell is reported in install scripts (R3-B4).
 - **Python lockfile swaps.** R4-MISMATCH now covers `uv.lock`, `poetry.lock`, `pdm.lock` and `pylock.toml`: an
   entry whose file belongs to another package or version is P0. In 0.2.0 this check was for npm only, and the
   documentation did not say so. R4-HASH reports a listed file without a hash, and R4-REGISTRY looks at the
@@ -49,6 +63,12 @@ All notable changes to Stowscan are documented here. The format is based on
 
 ### Security
 
+- **`stowscan diff` could start a planted program on Windows.** With a `git.exe` in the project's folder, Windows
+  runs that one instead of yours. Git is now taken only from the absolute folders in `PATH`.
+- **The report could be written outside the project** through an output folder that the project planted as a link. Such a folder
+  is refused with exit code 2.
+- An install script that names thousands of files could stall a scan. It follows at most 400 names and says when there are more.
+- The HTML report spells out control and text-direction characters.
 - The container base image is pinned by digest.
 - The web demo needs Gradio 6.34 or newer. The old minimum allowed versions with known vulnerabilities.
 
