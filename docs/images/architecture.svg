@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 580" font-family="'Segoe UI',system-ui,sans-serif">
-  <rect width="940" height="580" fill="#f4f1ea"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 606" font-family="'Segoe UI',system-ui,sans-serif">
+  <rect width="940" height="606" fill="#f4f1ea"/>
   <text x="470" y="40" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2933" font-family="Georgia,serif">Stowscan scan pipeline</text>
   <text x="470" y="64" text-anchor="middle" font-size="13" fill="#616e7c">offline · static · deterministic — scanned code is never executed, no network at scan time</text>
 
@@ -82,4 +82,5 @@
   <!-- ===== Footer ===== -->
   <line x1="40" y1="522" x2="900" y2="522" stroke="#d8cfba" stroke-width="1"/>
   <text x="470" y="550" text-anchor="middle" font-size="12" fill="#616e7c">--fail-on P0..P3 gates CI  ·  --require-complete fails if files could not be read  ·  --baseline hides accepted findings</text>
+  <text x="470" y="576" text-anchor="middle" font-size="12" fill="#616e7c">stowscan compare OLD NEW uses the same parsers and risk model to show what an update can newly do; named releases are downloaded, never run</text>
 </svg>

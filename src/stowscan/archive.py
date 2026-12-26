@@ -194,16 +194,32 @@ def scan_archive(
     """`engine.scan` for a package file. The report names the archive. `inspect` gets the
     report and the unpacked folder before that folder is deleted."""
     with tempfile.TemporaryDirectory(prefix="stowscan-", ignore_cleanup_errors=True) as work:
-        raw, root = Path(work, "raw"), Path(work, "scan")
-        raw.mkdir()
-        skipped = unpack(path, raw)
-        arrange(raw, root, npm=path.name.lower().endswith(".tgz"))
+        root, skipped = lay_out(path, Path(work))
         report = scan(root, corpus, ecosystems, **options)
         if inspect:
             inspect(report, root)
     report.target = str(path)
+    note_skipped(report, skipped)
+    return report
+
+
+def lay_out(path: Path, work: Path) -> tuple[Path, list[str]]:
+    """Unpack a package file, or copy an unpacked package, into `work` and arrange it.
+    Returns the folder to scan and the names that could not be written."""
+    raw, root = work / "raw", work / "scan"
+    if path.is_dir():
+        ignored = shutil.ignore_patterns(".git", "node_modules")
+        shutil.copytree(path, raw, symlinks=True, ignore=ignored)
+        skipped: list[str] = []
+    else:
+        raw.mkdir()
+        skipped = unpack(path, raw)
+    arrange(raw, root, npm=path.name.lower().endswith(".tgz"))
+    return root, skipped
+
+
+def note_skipped(report: Report, skipped: list[str]) -> None:
     if skipped:
         shown = ", ".join(ascii(name[:80]) for name in skipped[:3])
         more = f" and {len(skipped) - 3} more" if len(skipped) > 3 else ""
         report.gaps.append(f"files in the archive that could not be unpacked: {shown}{more}")
-    return report

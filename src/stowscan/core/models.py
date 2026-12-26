@@ -277,6 +277,7 @@ class PackageChange:
     name: str
     before: str  # version(s), or "" if the package was not there
     after: str  # version(s), or "" if it is gone
+    host: str = ""  # where the lockfile downloads it from, if it says so
 
     @property
     def kind(self) -> str:

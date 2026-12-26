@@ -63,7 +63,7 @@ def emit(report: Report) -> str:
             out.append(f"- {_code(n.package)} **{n.verdict}**: {parts}")
         out += ["", _text(ai_disclaimer(report.ai_review)), ""]
     if report.changes:
-        out += [f"<details><summary>{len(report.changes)} locked package(s) changed</summary>", ""]
+        out += [f"<details><summary>{len(report.changes)} package(s) changed</summary>", ""]
         out += ["| Package | Before | After |", "|---|---|---|"]
         for c in report.changes[:_MAX_CHANGES]:
             before = _code(c.before) if c.before else "new"

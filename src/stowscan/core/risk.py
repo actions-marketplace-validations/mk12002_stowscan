@@ -33,6 +33,7 @@ from stowscan.core.models import (
 # naming the machine (B8) is enough.
 _B7_MEMBERS = {"R3-B1", "R3-B2", "R3-B3", "R3-B9"}
 _NETWORK = {"R3-B1", "R3-B9"}
+_HOSTILE_UPDATE = {"U-HIDDEN", "U-SECRET", "U-DROP", "U-SHELL", "U-PUBLISH"}
 
 # Cross-rule pair: a typosquatted name that ALSO exhibits install-time
 # behavior on the same package is near-certain malice.
@@ -91,6 +92,20 @@ def find_escalations(findings: list[Finding]) -> list[Escalation]:
                     "package name resembles a popular package AND its install "
                     "hook shows suspicious behavior; corroboration across "
                     "independent rules"
+                ),
+            )
+        )
+
+    # A release that suddenly runs code at install, and that code hides, steals or takes over.
+    updated = {f.rule_id for f in findings if f.severity >= Severity.HIGH and f.rule_id.startswith("U-")}
+    if "U-INSTALL" in updated and (hostile := sorted(updated & _HOSTILE_UPDATE)):
+        escalations.append(
+            Escalation(
+                name="U-HIJACK",
+                rule_ids=("U-INSTALL", *hostile),
+                reason=(
+                    f"this release starts to run code at install and brings {' + '.join(hostile)}; "
+                    "packages taken over by an attacker change in this way"
                 ),
             )
         )

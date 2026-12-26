@@ -76,8 +76,22 @@ class DiffError(RuntimeError):
 # -- reading a commit ---------------------------------------------------------
 
 
+def _git_program() -> str:
+    """The full path of git, looked up in `PATH` only.
+
+    Windows looks for a program in the current folder first. That is often the project under
+    inspection, and a `git.exe` in it would run.
+    """
+    name = "git.exe" if os.name == "nt" else "git"
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        program = Path(folder.strip('"')) / name
+        if program.is_absolute() and program.is_file() and os.access(program, os.X_OK):
+            return str(program)
+    raise DiffError("cannot find git")
+
+
 def _git(root: Path, *args: str, stdin: bytes | None = None) -> bytes:
-    command = ["git", "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", str(root), *args]
+    command = [_git_program(), "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", str(root), *args]
     # The repository's own .git/config is hostile too. If an object is missing, git
     # would fetch it using an ssh command or transport that config chooses, which is
     # code execution. Both settings stop that; older git knows only the second.
@@ -268,8 +282,9 @@ def _changes(old: Locked, new: Locked) -> Iterator[PackageChange]:
         before = sorted({lp.ref.version for lp in old.get(key, [])})
         after = sorted({lp.ref.version for lp in new.get(key, [])})
         if before != after:
-            name = (new.get(key) or old[key])[0].ref.name
-            yield PackageChange(ecosystem, name, ", ".join(before), ", ".join(after))
+            entries = new.get(key) or old[key]
+            hosts = sorted({h for h in map(_host, entries) if h})
+            yield PackageChange(ecosystem, entries[0].ref.name, ", ".join(before), ", ".join(after), " ".join(hosts))
 
 
 def compare(

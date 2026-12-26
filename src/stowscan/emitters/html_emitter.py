@@ -4,7 +4,7 @@ real findings. Confidence is visibly marked on every row."""
 
 from __future__ import annotations
 
-from html import escape
+import html
 
 from stowscan.core.models import Priority, Report
 from stowscan.emitters.text_emitter import ai_disclaimer
@@ -101,6 +101,11 @@ def _headline(report: Report) -> str:
         f"Highest priority is {top.priority}: '{top.package.name}' — "
         f"{top.justification}."
     )
+
+
+def escape(text: str) -> str:
+    """Markup, terminal codes and direction overrides from a project stay text."""
+    return html.escape("".join(c if c.isprintable() or c in "\n\t" else "?" for c in text))
 
 
 def emit(report: Report) -> str:

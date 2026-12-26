@@ -61,15 +61,29 @@ def test_only_update_and_ai_can_reach_the_network():
             assert networked, f"{path.name} moved; point this test at the new module"
             continue
         assert not networked, f"{path.name} imports {networked}"
-        if path.name != "cli.py":
-            assert not imported & {"stowscan.update", "stowscan.ai"}, f"{path.name} imports a networked module"
+        online = imported & {"stowscan.update", "stowscan.ai", "stowscan.fetch"}
+        allowed = {"cli.py": online, "fetch.py": {"stowscan.update"}}.get(path.name, set())
+        assert online <= allowed, f"{path.name} imports a networked module"
+
+
+def test_comparing_two_files_is_offline(tmp_path):
+    for folder in ("old", "new"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "package.json").write_text('{"name": "x", "version": "1.0.0"}', encoding="utf-8")
+    code = (
+        "import sys; from stowscan.cli import main; "
+        f"main(['compare', {str(tmp_path / 'old')!r}, {str(tmp_path / 'new')!r}, '--quiet']); "
+        "sys.exit(bool({'stowscan.update', 'stowscan.fetch', 'urllib.request'} & set(sys.modules)))"
+    )
+    env = {**os.environ, "PYTHONPATH": str(Path(stowscan.__file__).parents[1])}
+    assert subprocess.run([sys.executable, "-c", code], env=env, check=False).returncode == 0
 
 
 def test_scan_does_not_load_networked_modules():
     code = (
         "import sys; from stowscan.cli import main; "
         f"main(['scan', {str(FIXTURES / 'npm-project')!r}, '--quiet']); "
-        "sys.exit(bool({'stowscan.update', 'stowscan.ai', 'urllib.request'} & set(sys.modules)))"
+        "sys.exit(bool({'stowscan.update', 'stowscan.ai', 'stowscan.fetch', 'urllib.request'} & set(sys.modules)))"
     )
     env = {**os.environ, "PYTHONPATH": str(Path(stowscan.__file__).parents[1])}
     assert subprocess.run([sys.executable, "-c", code], env=env, check=False).returncode == 0
