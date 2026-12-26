@@ -308,6 +308,15 @@ _PATTERNS: list[_Pattern] = [
         "code pipes a download straight into a shell",
         "Whoever controls that URL controls this machine. Read the script and pin a checksum.",
     ),
+    _p(
+        "R3-B4",
+        r"\bbase64['\"]?\s+(-d|-D|--decode)\b[^\n;]{0,60}\|\s*(sudo\s+)?(ba|z|da)?sh\b",
+        "js,shell,python,rust",
+        Severity.HIGH,
+        Confidence.HIGH,
+        "code decodes hidden text straight into a shell",
+        "Decode the text yourself (offline) and read it. Nobody hides a command that is harmless.",
+    ),
     # ---- B8: host reconnaissance ------------------------------------------
     _p(
         "R3-B8",

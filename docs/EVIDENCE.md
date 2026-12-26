@@ -13,6 +13,7 @@ lines shortened, and most show the version in the first line.
 | Finds new malware | 6,687 newly published packages from npm and PyPI | [One P0, and it was malware](#newly-published-packages) |
 | Useful on real projects | 30 well-known repositories | [No P0](#well-known-projects) |
 | Sees attacks on a repository | Four reproducible attacks | [All caught](#attacks-on-a-repository) |
+| Tells a hijacked update from an ordinary one | 112 hijacked npm releases against the ones before, and 331 ordinary updates | [104 of 112 and 1 of 331 rated P0 or P1](#hijacked-updates) |
 | Safe to point at hostile files | Attacks on the scanner itself | [Several holes found and closed](#attacks-on-stowscan-itself) |
 | Uses no network | Tests that disable sockets; containers without a network | [Passes](#offline-and-never-running-code) |
 
@@ -81,7 +82,7 @@ half.
   only for signs no ordinary library shows.
 - **Payloads placed in a dependency.** When the attacker only adds a new, ordinary
   looking dependency, that package must be scanned as well. This is how `axios` 1.14.1
-  worked; it gives no finding with the list switched off.
+  worked; a scan gives no finding with the list switched off. [`compare`](#hijacked-updates) does.
 - **Code that looks ordinary.** A script that copies or deletes files is not flagged.
 
 ### Limits of this test
@@ -101,6 +102,46 @@ Results for every package: [held-out half][test-csv], [tuning half][dev-csv].
 
 [test-csv]: https://github.com/mk12002/stowscan/blob/main/benchmarks/results/detection-test.csv
 [dev-csv]: https://github.com/mk12002/stowscan/blob/main/benchmarks/results/detection-dev.csv
+
+## Hijacked updates
+
+`stowscan compare` was measured with 0.3.0 on 26 December 2026. A hijacked release was compared with the last clean release that
+is still on the registry. The samples are the `compromised_lib` part of Datadog's dataset: real packages that attackers took
+over between December 2024 and October 2026. Up to five packages were taken for each day on which samples were collected, so that no single
+campaign dominates. Ordinary updates are two neighboring releases of popular packages, chosen at random from the last twelve.
+
+The rules were adjusted on one half of the releases and then frozen. This is the other half:
+
+| Unseen releases | Compared | P0 | P1 | P2 | P3 | Nothing | **P0 or P1** |
+|---|---|---|---|---|---|---|---|
+| Hijacked, npm | 104 | 65 | 39 | 0 | 0 | 0 | **104 (100%)** |
+| Ordinary, npm | 331 | 0 | 1 | 1 | 22 | 307 | **1 (0.3%)** |
+| Ordinary, PyPI | 147 | 0 | 0 | 3 | 4 | 140 | **0 (0%)** |
+
+- Every hijacked release that could be compared was rated P0 or P1. Counting the 8 that could not be
+  compared against the result, that is 104 of 112 (93%).
+- Another 8 hijacked and 22 ordinary (9 npm, 13 PyPI) updates could not be compared, mostly because there was
+  only one release, it was too large, or one side was a wheel and the other a source archive.
+- **No hijacked PyPI release is in this half.** The dataset holds too few, so the npm figure is a result for npm only.
+- The half the rules were adjusted on gives 105 of 108 hijacked npm releases (97%), 13 of 15 on PyPI (87%), and 0 of 336 ordinary
+  npm updates.
+
+- **The known-malware list was switched off**, for the reason given above.
+- The registry's record of who published a release was not used for hijacked releases, because registries delete it. In real use it
+  can only help.
+- Both halves hold the same campaigns, and three packages appear in both with different releases, so expect less against a new technique.
+- What is missed: in this held-out half, no hijacked release that could be compared went unrated — every one got P0 or P1.
+  On the tuning half, the few that drop to P2/P3 are releases whose malware sits in one new dependency rather than in the
+  package's own code; a P2 is shown but does not fail CI by default.
+- What is flagged wrongly: `lodash.deburr` 4.0.0 is P1 and `domutils` 4.1.0 is P2, each because the new release began to
+  need a package that is not in the lists of popular ones.
+
+An attacker who adds no new ability is not found, for example one who sends data to a host the package already used.
+
+The script is [`benchmarks/run_updates.py`](https://github.com/mk12002/stowscan/blob/main/benchmarks/run_updates.py), and the result for
+each release is in
+[`benchmarks/results/updates.csv`](https://github.com/mk12002/stowscan/blob/main/benchmarks/results/updates.csv). It reads the samples
+in memory only.
 
 ## Clean packages
 
@@ -203,6 +244,9 @@ The marked ones worked at first and are now closed, with a test for each.
 | Git settings in the project that make `stowscan diff` run a command | **Worked.** Now git may not fetch or use any protocol |
 | A file called `json.py` in the scanned folder | **Worked** with `python -m stowscan`. The folder is no longer searched for modules |
 | A planted link at the report's path, to overwrite another file | **Worked.** Reports are written beside the target and then moved |
+| A report folder that is a link to somewhere else | **Worked.** Refused with exit code 2 |
+| A `git.exe` in the project, for `stowscan diff` on Windows | **Worked.** Git is taken only from absolute folders in `PATH` |
+| An install script that names 15,000 files | **Took a minute.** At most 400 names are followed, and the report says so |
 | A named pipe in place of `package.json` | **Hung.** Only regular files are read |
 | A null byte or a 5,000-letter name where a file is named | **Crashed.** Treated as a missing file |
 | Slow patterns, deep nesting, huge numbers, 300,000 locked packages | Finishes; the slowest took 31 seconds |
@@ -215,14 +259,14 @@ The [threat model](THREAT_MODEL.md) explains each defense.
 ## Offline, and never running code
 
 - A test scans every sample project with sockets disabled, and checks that only
-  `update.py` and the optional `ai.py` can import networking.
+  `update.py` and the optional `ai.py` can import networking. `compare` and `diff --contents` download through the first.
 - All malware was scanned in a container with no network, where files cannot be
   executed.
 - `setup.py` is parsed, not imported. Git is the only program Stowscan starts.
 
 ## The code
 
-About 550 tests cover 96% of the lines. Types are checked with
+More than 600 tests cover 95% of the lines and branches. Types are checked with
 mypy and workflows with zizmor. Stowscan has no runtime dependencies.
 
 ## Repeat it

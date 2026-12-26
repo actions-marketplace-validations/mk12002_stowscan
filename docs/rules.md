@@ -96,3 +96,26 @@
 | **D-SCRIPT** New install script | A package that did not run code at install now does, or a newly added one does. Worms spread by publishing a patch release with an added preinstall hook. | Native packages gain install scripts legitimately. Needs a lockfile that records them (npm, and pnpm before version 9). |
 | **D-ALLOW** Install script newly allowed | The change lets one more dependency run its install script (npm allowScripts, pnpm onlyBuiltDependencies or allowBuilds, Bun trustedDependencies), or allows any version where it named some. | Native packages need this. Read the script once, and name the exact version you read. |
 | **D-SOURCE** Download location moved | An existing package now downloads from a different host. | Expected once, when a team adopts a mirror. |
+
+## U: Update checks (`stowscan compare` and `diff --contents`) { #u }
+
+| Rule | Finds | When it is wrong |
+|---|---|---|
+| **U-INSTALL** Update runs code at install | The new release runs a script, setup file or startup file by itself, and the old one did not, or runs a different command. | Native packages gain build steps. Reported by `stowscan compare` and `stowscan diff --contents` only. |
+| **U-HIDDEN** Update hides code | Code that decodes and runs text, was put through an obfuscator, or hides an address in base64, where the old release had none. | Some vendors obfuscate commercial code. |
+| **U-SECRET** Update reads secrets | The new release names places where credentials are stored, or reads every environment variable. | Tools for clouds and registries read these files for good reasons. |
+| **U-TOKEN** Update reads a secret variable | An environment variable with a name like NPM_TOKEN that the old release did not read. | Normal when a service is added. |
+| **U-DROP** Update contacts a drop point | A callback, paste or chat webhook service that the old release did not contact. | Integrations with Discord or Telegram use the same addresses. |
+| **U-SHELL** Update can take over the machine | A remote shell, a download piped into a shell, a file that is downloaded and then started, or a Windows tool that attackers use to start programs. | Installers of command-line tools print or run `curl ... \| sh`. |
+| **U-STAY** Update can make itself permanent | Names shell profiles, cron, systemd or startup folders for the first time. | Command-line tools do this to install shell completion. |
+| **U-PUBLISH** Update can publish packages | Runs `npm publish` or `twine upload`, or asks the registry whose token it holds. Worms spread this way. | Release tools do this. |
+| **U-MAIL** Update names a new e-mail address | An e-mail address in the code that the old release did not have. HIGH when it is used as a recipient. | Contact addresses in help texts are LOW. |
+| **U-HOST** Update contacts a new address | Hosts in the code that no file of the old release named. HIGH for a bare IP address, MEDIUM where the file opens connections, else LOW. | Every new feature that uses a service does this. Ask whether the address fits the feature. |
+| **U-NET** Update opens connections | The package used no network functions before. | A new feature may need them. |
+| **U-RUN** Update starts programs | The package started no other programs before. | A new feature may need it. |
+| **U-CODE** Update runs text as code | `eval`, `new Function` or `exec`, where the old release had none. | Template engines and bundlers generate such code. |
+| **U-WALLET** Update touches crypto wallets | Code that talks to a browser wallet, for the first time. | Expected only in packages for blockchains. |
+| **U-MACHINE** Update identifies the machine | Reads the host name, user name or network interfaces for the first time. | Telemetry and locks do this. |
+| **U-BINARY** Update contains a program | A compiled program or library, where the old release had none. | Native packages ship these. Compiled code is not analyzed. |
+| **U-DEP** Update brings a new dependency | A dependency that the old release did not have. MEDIUM when the package is not widely used, HIGH when it looks like a trap, does not come from the registry, or is less than 30 days old (known only when Stowscan downloads the releases). | Libraries get split up. Read the new package too: `stowscan compare` does not follow it. |
+| **U-ORIGIN** Update was published in another way | The old release was published by a CI job with provenance, the new one was not; or another account published it. | Known only for releases that Stowscan downloads. Teams change their release process. |

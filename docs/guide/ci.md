@@ -40,7 +40,19 @@ also appears in the job summary.
 
 The action runs from its own files with the runner's Python (3.11 or newer). It
 installs nothing. It uses the network only to fetch the base commit if your
-checkout lacks it, and to post the comment.
+checkout lacks it, to post the comment, and with `--contents`.
+
+### Read what the updates contain
+
+```yaml
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          args: --contents
+```
+
+For each package the pull request updates, this downloads the old and the new release and reports what the new one can do that
+the old one could not. It suits Dependabot and Renovate pull requests.
+[What it finds and sends](diff-and-check.md#stowscan-compare).
 
 !!! warning "Config files in public repositories"
     A pull request can edit a `stowscan.toml` in the repository and so relax the

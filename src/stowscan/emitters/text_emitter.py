@@ -121,7 +121,7 @@ def _change_lines(report: Report) -> list[str]:
     if not changes:
         return ["No package version was added, removed or changed.", ""]
     marks = {"added": "+", "removed": "-", "changed": "~"}
-    lines = [f"{len(changes)} locked package(s) changed"]
+    lines = [f"{len(changes)} package(s) changed"]
     for c in changes[:_MAX_CHANGES]:
         versions = {"added": c.after, "removed": c.before}.get(c.kind, f"{c.before} -> {c.after}")
         lines.append(f"  {marks[c.kind]} {clean(c.name)} {clean(versions)}")
